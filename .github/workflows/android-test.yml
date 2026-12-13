@@ -6,6 +6,7 @@ on:
     paths: ['android/**', '.github/workflows/android-test.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -36,10 +37,30 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/joi-test.jks
+          key: joi-private-test-signing-v1
+          fail-on-cache-miss: true
       - uses: actions/download-artifact@v4
         with:
           name: Joi-Rift-Defense-Android
           path: android/out
+      - name: Use the APK shipped with the current native engine when testing later content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          engine=$(git log -1 --format=%H -- android/src android/build.sh android/AndroidManifest.xml)
+          if [[ "$engine" != "$GITHUB_SHA" ]]; then
+            run=$(gh run list --workflow android-test.yml --commit "$engine" --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$run" ]]; then
+              mkdir -p /tmp/joi-original
+              if gh run download "$run" -n Joi-Rift-Defense-Android -D /tmp/joi-original; then cp /tmp/joi-original/*.apk android/out/Joi-Rift-Defense.apk; fi
+            fi
+          fi
+          unzip -p android/out/Joi-Rift-Defense.apk assets/patch.json | jq '{bundledRevision:.revision}'
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
