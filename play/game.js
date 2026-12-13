@@ -37,6 +37,10 @@
   };
 
   // ---------- level flow ----------
+  const pondLayer = document.createElement('canvas');
+  const ponds = ['lotus', 'maple', 'lantern'];
+  const windup = 0.24;
+
   function start(level) {
     board = R.generate(level);
     const now = performance.now() / 1000;
@@ -45,7 +49,9 @@
     }
     bumps = 0; leaving = []; effects = []; hint = null; done = false;
     $('level').textContent = level;
-    $('tip').style.opacity = level <= 2 ? 1 : 0;
+    document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
+    $('tip').textContent = board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
+    $('tip').style.opacity = level <= 5 ? 1 : 0;
     tut = null;
     if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
     hud(); layout(); coach();
@@ -93,6 +99,9 @@
     const duck = board.grid[y][x];
     if (!duck) return;
     hint = null;
+    if (window.PotDuckTouch) window.PotDuckTouch.tap();
+    else if (navigator.vibrate) navigator.vibrate(24);
+    effects.push({ kind: 'ripple', x, y, t: 0 });
     if (duck.mascot && R.ducklingsLeft(board) > 0) {
       sfx.wait(); say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
       return;
@@ -104,10 +113,10 @@
       hud(); return;
     }
     board.grid[y][x] = null;
-    leaving.push({ duck, x, y, d: 0 });
+    leaving.push({ duck, x, y, d: 0, age: 0 });
     sfx.out(); hud();
     if (tut) tutorialNext();
-    if (duck.mascot) { done = true; setTimeout(win, 900); }
+    if (duck.mascot) done = true;
   }
   function say(x, y, text) { effects.push({ kind: 'say', x, y, text, t: 0 }); }
 
@@ -167,6 +176,7 @@
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ox = (W - cell * board.cols) / 2; oy = (H - cell * board.rows) / 2;
+    paintPen(dpr);
   }
   window.addEventListener('resize', () => board && layout());
   canvas.addEventListener('pointerdown', e => {
@@ -222,15 +232,58 @@
     ctx.restore();
   }
 
+  function paintPen(dpr) {
+    pondLayer.width = canvas.width; pondLayer.height = canvas.height;
+    const c = pondLayer.getContext('2d');
+    c.setTransform(dpr * cell, 0, 0, dpr * cell, dpr * ox, dpr * oy);
+    const { cols, rows } = board;
+    c.fillStyle = 'rgba(15,59,64,.24)';
+    c.fillRect(0, 0, cols, rows);
+    c.strokeStyle = 'rgba(222,255,237,.23)'; c.lineWidth = .016; c.beginPath();
+    for (let x = 0; x <= cols; x++) { c.moveTo(x,0); c.lineTo(x,rows); }
+    for (let y = 0; y <= rows; y++) { c.moveTo(0,y); c.lineTo(cols,y); }
+    c.stroke();
+    if (!board.gates) return;
+    // Draw the rim once per layout, with gaps exactly one lane wide.
+    for (const [dir, [dx, dy]] of Object.entries(R.DIRS)) {
+      const count = dx ? rows : cols;
+      for (let lane = 0; lane < count; lane++) {
+        const x = dx ? (dx < 0 ? 0 : cols) : lane + .5;
+        const y = dy ? (dy < 0 ? 0 : rows) : lane + .5;
+        c.save(); c.translate(x,y); c.rotate(ANGLE[dir] + Math.PI / 2); c.lineCap = 'round';
+        if (board.gates[dir].includes(lane)) {
+          c.lineWidth = .1; c.strokeStyle = '#22635e'; c.beginPath();
+          c.moveTo(-.16,-.13); c.lineTo(0,-.27); c.lineTo(.16,-.13); c.stroke();
+          c.lineWidth = .056; c.strokeStyle = '#e7ffe6'; c.stroke();
+        } else {
+          for (const [offset, width, color] of [[.022,.12,'#65452e'],[0,.095,'#d59c57'],[-.022,.028,'#ffe1a0']]) {
+            c.lineWidth = width; c.strokeStyle = color; c.beginPath();
+            c.moveTo(-.47,offset); c.lineTo(.47,offset); c.stroke();
+          }
+          for (const end of [-.47,.47]) {
+            c.beginPath(); c.arc(end,0,.078,0,2*Math.PI); c.fillStyle='#765133'; c.fill();
+            c.beginPath(); c.arc(end,-.014,.057,0,2*Math.PI); c.fillStyle='#f1c480'; c.fill();
+          }
+        }
+        c.restore();
+      }
+    }
+  }
+
   function draw(time) {
     ctx.clearRect(0, 0, W, H);
-    // nest
-    const pad = cell * 0.18;
-    ctx.fillStyle = '#b98a4a'; roundRect(ox - pad, oy - pad, cell * board.cols + pad * 2, cell * board.rows + pad * 2, cell * 0.35); ctx.fill();
-    ctx.fillStyle = '#e6c27f'; roundRect(ox - pad / 2, oy - pad / 2, cell * board.cols + pad, cell * board.rows + pad, cell * 0.3); ctx.fill();
-    for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++)
-      ellipse(ox + (x + 0.5) * cell, oy + (y + 0.5) * cell, cell * 0.4, cell * 0.36, '#d9ae63');
-
+    ctx.drawImage(pondLayer, 0, 0, W, H);
+    for (const e of effects) if (e.kind === 'ripple') {
+      const p = e.t / 0.4;
+      const x = ox + (e.x + .5) * cell, y = oy + (e.y + .5) * cell;
+      ctx.save(); ctx.globalAlpha = (1 - p) * .9;
+      ellipse(x, y, cell * (.25 + p * .48), cell * (.2 + p * .39), null, '#d5fff3', 2);
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3 + .3, r = cell * (.26 + p * .42);
+        ellipse(x + r*Math.cos(angle), y + r*Math.sin(angle), cell*.036, cell*.024, '#c8fff3');
+      }
+      ctx.restore();
+    }
     const offset = {};
     for (const e of effects) {
       const p = Math.sin(Math.PI * Math.min(e.t / 0.3, 1));
@@ -247,7 +300,13 @@
     }
     for (const l of leaving) {
       const [dx, dy] = R.DIRS[l.duck.dir];
-      duckShape(l.duck, ox + (l.x + 0.5 + dx * l.d) * cell, oy + (l.y + 0.5 + dy * l.d) * cell, cell, time * 2, 0);
+      const x = ox + (l.x + .5 + dx * l.d) * cell, y = oy + (l.y + .5 + dy * l.d) * cell;
+      const p = Math.min(1, l.age / windup), squeeze = Math.sin(Math.PI * p);
+      ctx.save(); ctx.translate(x - dx * cell * .07 * squeeze, y - dy * cell * .07 * squeeze);
+      ctx.rotate(Math.sin(p * Math.PI * 5) * squeeze * .22);
+      ctx.scale(1 + squeeze * (dy ? .13 : -.12), 1 + squeeze * (dx ? .13 : -.12));
+      duckShape(l.duck, 0, 0, cell, time * 2, 0, squeeze > .5 ? 1 : 0);
+      ctx.restore();
     }
     for (const e of effects) if (e.kind === 'say') {
       const a = 1 - Math.max(0, (e.t - 0.6) / 0.4);
@@ -288,7 +347,15 @@
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
     const far = Math.max(board.cols, board.rows) + 2;
-    leaving.forEach(l => l.d += dt * 7); leaving = leaving.filter(l => l.d < far);
+    for (const l of leaving) {
+      l.age += dt;
+      l.d = Math.max(0, l.age - windup) * 9;
+      if (l.duck.mascot && l.d >= (R.path(board.cols, board.rows, l.x, l.y, l.duck.dir).length + 1)) {
+        l.d = far;
+        win();
+      }
+    }
+    leaving = leaving.filter(l => l.d < far);
     effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' ? 1 : 0.4));
     if (hint && (hint.t += dt) > 2.5) hint = null;
     draw(now / 1000);

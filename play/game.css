@@ -42,3 +42,11 @@ body.tutorial header,body.tutorial footer{pointer-events:none}
 .victory #ver,.victory #dlgBody{display:none}
 @keyframes wai-bow{0%,55%,100%{transform:none}25%{transform:translateY(4px) scale(.99,.965)}}
 @media(prefers-reduced-motion:reduce){#wai{animation:none}}
+
+body[data-pond]{background-position:center;background-repeat:no-repeat;background-size:cover}
+body[data-pond=lotus]{background-image:url(pond-lotus.webp);background-color:#508f79}
+body[data-pond=maple]{background-image:url(pond-maple.webp);background-color:#526e4c}
+body[data-pond=lantern]{background-image:url(pond-lantern.webp);background-color:#345c6b}
+.title{background:#123c40c9;border-radius:16px;padding:5px 15px;color:#fff9e4}
+#tip{align-self:center;background:#103d41df;border-radius:14px;padding:3px 10px}
+.count,.bumps,.round{background:#fff6dcf2}

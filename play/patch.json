@@ -1,5 +1,5 @@
 {
-  "revision": 8,
+  "revision": 9,
   "minEngine": 2,
   "files": [
     {
@@ -9,18 +9,18 @@
     },
     {
       "path": "game.css",
-      "bytes": 3946,
-      "sha256": "20a0a5f9d3ba771ae3c8044277147b452d09dfc6c9aef8bf3da6950b24be178a"
+      "bytes": 4506,
+      "sha256": "f2ab3eb473ac5b80a9be5d4c45cbd543a917cf4d6234fef605ddc6317451ffa9"
     },
     {
       "path": "game.js",
-      "bytes": 15869,
-      "sha256": "9d1128f48b7aea9ba76e133cfe0936650c00515219b56375d46baca2bb1838d6"
+      "bytes": 19028,
+      "sha256": "3c0d4fc1aa6fe9410dc4065514d8db91a0482473dc092739699746d6feb616fd"
     },
     {
       "path": "defense.js",
-      "bytes": 3363,
-      "sha256": "742bb4335842565f6eb091cb4136492e159eb57065ecbc46094a100e426d734f"
+      "bytes": 6983,
+      "sha256": "5bfdaeab2b7ba4fcb5321c7e9db374e7330268f7551d6fcf45f12e467cd1887f"
     },
     {
       "path": "ducks.webp",
@@ -31,6 +31,21 @@
       "path": "pot-duck-wai.webp",
       "bytes": 59726,
       "sha256": "65a3dfa2bd6a7227dcbc32b4d829aad4bb25432fe1b71f0c24c98c5604d7bdcd"
+    },
+    {
+      "path": "pond-lotus.webp",
+      "bytes": 36334,
+      "sha256": "fa9099d372e50000622601fd28e705dfbaf5161221acd9f0b15aa1969d92c365"
+    },
+    {
+      "path": "pond-maple.webp",
+      "bytes": 29452,
+      "sha256": "289b277326af985d4d4fbbf551d45a0e53b5c7661f8f947051f3647e6a93b89f"
+    },
+    {
+      "path": "pond-lantern.webp",
+      "bytes": 30824,
+      "sha256": "1ff80739b90e842a2854c4832740549e7189db7449fce026cfe60392fe063bf4"
     }
   ]
 }

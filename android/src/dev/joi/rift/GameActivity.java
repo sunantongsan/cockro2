@@ -89,6 +89,13 @@ public final class GameActivity extends Activity {
                 return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
             }
         });
+        game.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void tap() {
+                runOnUiThread(() -> {
+                    if (game != null && !isDestroyed()) game.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                });
+            }
+        }, "PotDuckTouch");
         game.addJavascriptInterface(levelAds, "PotDuckAds");
         setContentView(game);
         settings.setAllowFileAccess(false);game.loadUrl(ORIGIN+"index.html");

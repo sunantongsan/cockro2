@@ -29,7 +29,7 @@
 
   // Build a level backwards from an empty nest: each duck is placed only where its way out is
   // still empty, so taking them away in the reverse order always works. Every level is solvable.
-  function generate(level) {
+  function openNest(level) {
     const { cols, rows } = size(level);
     const rand = rng(level * 9973 + 7);
     const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
@@ -51,10 +51,99 @@
     return { level, cols, rows, grid };
   }
 
+  function shuffledLanes(length, rand) {
+    const lanes = Array.from({ length }, (_, i) => i);
+    for (let i = length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+    }
+    return lanes;
+  }
+
+  function hasExit(board, x, y, dir) {
+    if (!board.gates) return true;
+    return board.gates[dir].includes(DIRS[dir][0] ? y : x);
+  }
+
+  function gatedNest(level, rand) {
+    const { cols, rows } = size(level);
+    const gates = { up: [], down: [], left: [], right: [] };
+    const mx = Math.floor(cols / 2), my = Math.floor(rows / 2);
+    // At least one open lane crosses the parent's cell.
+    const rowOrder = [my, ...shuffledLanes(rows, rand).filter(y => y !== my)];
+    const colOrder = shuffledLanes(cols, rand);
+    const fraction = 0.42 + 0.36 / (1 + level / 9);
+    for (const y of rowOrder.slice(0, Math.ceil(rows * fraction))) {
+      gates[rand() < 0.5 ? 'left' : 'right'].push(y);
+    }
+    for (const x of colOrder.slice(0, Math.ceil(cols * fraction))) {
+      gates[rand() < 0.5 ? 'up' : 'down'].push(x);
+    }
+    const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+    const board = { level, cols, rows, grid, gates };
+    const cells = [];
+    const occupied = new Set([my * cols + mx]);
+    const density = Math.min(0.98, 0.59 + 0.018 * level);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const routes = DIR_NAMES.filter(dir => hasExit(board, x, y, dir));
+      if (x === mx && y === my) {
+        grid[y][x] = { mascot: true, dir: routes[0] };
+      } else if (routes.length && rand() < density) {
+        const id = y * cols + x;
+        occupied.add(id);
+        cells.push({ x, y, id, routes: routes.map(dir => ({
+          dir, lane: path(cols, rows, x, y, dir).map(([cx, cy]) => cy * cols + cx)
+        })) });
+      }
+    }
+
+    // Peel ducks off towards real gates. Prefer exits that depend on earlier moves.
+    // Only moves in this solution get copied onto the board.
+    const depths = new Uint16Array(rows * cols);
+    let longestChain = 0, placed = 0, freeAtStart = 0;
+    while (cells.length) {
+      let best = null, bestScore = -1;
+      for (let i = 0; i < cells.length; i++) {
+        for (const route of cells[i].routes) {
+          if (route.lane.some(id => occupied.has(id))) continue;
+          let depth = 0;
+          for (const id of route.lane) depth = Math.max(depth, depths[id]);
+          const score = rand() * (2 + 30 / (level + 1)) + depth + route.lane.length * 0.1;
+          if (score > bestScore) { bestScore = score; best = { i, dir: route.dir, depth }; }
+        }
+      }
+      if (!best) break;
+      const cell = cells.splice(best.i, 1)[0];
+      grid[cell.y][cell.x] = { dir: best.dir };
+      depths[cell.id] = best.depth + 1;
+      occupied.delete(cell.id);
+      longestChain = Math.max(longestChain, depths[cell.id]);
+      placed++;
+      if (!best.depth) freeAtStart++;
+    }
+    return { board, score: placed + longestChain * 2 - freeAtStart };
+  }
+
+  function generate(level) {
+    if (level <= 2) return openNest(level);
+    const rand = rng(level * 9973 + 19);
+    let best = gatedNest(level, rand);
+    const variants = Math.min(8, 2 + Math.floor(level / 7));
+    for (let n = 1; n < variants; n++) {
+      const candidate = gatedNest(level, rand);
+      if (candidate.score > best.score) best = candidate;
+    }
+    return best.board;
+  }
+
   // Returns null if the duck can walk out, or the first cell that blocks it.
   function blocker(board, x, y) {
     const duck = board.grid[y][x];
     for (const [cx, cy] of path(board.cols, board.rows, x, y, duck.dir)) if (board.grid[cy][cx]) return [cx, cy];
+    if (!hasExit(board, x, y, duck.dir)) {
+      const [dx, dy] = DIRS[duck.dir];
+      return [dx ? (dx > 0 ? board.cols : -1) : x, dy ? (dy > 0 ? board.rows : -1) : y];
+    }
     return null;
   }
 
@@ -75,5 +164,5 @@
 
   function stars(bumps) { return bumps === 0 ? 3 : bumps <= 2 ? 2 : 1; }
 
-  window.DuckRules = { DIRS, path, generate, blocker, ducklingsLeft, freeDuck, stars };
+  window.DuckRules = { DIRS, hasExit, path, generate, blocker, ducklingsLeft, freeDuck, stars };
 })();
