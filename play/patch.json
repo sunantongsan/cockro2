@@ -1,5 +1,5 @@
 {
-  "revision": 17,
+  "revision": 18,
   "minEngine": 2,
   "files": [
     {
@@ -14,13 +14,13 @@
     },
     {
       "path": "game.js",
-      "bytes": 32410,
-      "sha256": "de06b75362c580dfef9b8c1d97b695ff2392c188c9c937315fef14942e046212"
+      "bytes": 34645,
+      "sha256": "c35bc8d5cec764e6c2bd2178c215c6441a28b458b9a15e5d7db416f5be83dab6"
     },
     {
       "path": "defense.js",
-      "bytes": 6983,
-      "sha256": "5bfdaeab2b7ba4fcb5321c7e9db374e7330268f7551d6fcf45f12e467cd1887f"
+      "bytes": 9831,
+      "sha256": "d647534d16522c1863ea7ccfe67613a274b508250bc8518e46a02a38f5015857"
     },
     {
       "path": "ducks.webp",

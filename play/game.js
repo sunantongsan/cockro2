@@ -181,15 +181,15 @@
   }
   function start(level, resume = false) {
     stopCelebration();
-    board = R.generate(level);
+    const prior = resume && save.nest;
+    const restoring = prior && prior.level === level && Array.isArray(prior.removed) &&
+        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3;
+    board = R.generate(level, !restoring || prior.keyGates === true);
     const now = performance.now() / 1000;
     for (const row of board.grid) for (const duck of row) {
       if (duck) duck.nextGlance = now + 1 + Math.random() * 7;
     }
     hearts = 3; bumps = 0;
-    const prior = resume && save.nest;
-    const restoring = prior && prior.level === level && Array.isArray(prior.removed) &&
-        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3;
     if (restoring) {
       for (const id of prior.removed) {
         const row = board.grid[Math.floor(id / board.cols)], x = id % board.cols;
@@ -200,8 +200,8 @@
     leaving = []; effects = []; resetIdle(); done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
-    $('tip').textContent = board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
-    $('tip').style.opacity = level <= 5 ? 1 : 0;
+    $('tip').textContent = board.locks?.length ? 'พาเป็ดที่มีกุญแจออก เพื่อเปิดประตูรูปเดียวกัน' : board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
+    $('tip').style.opacity = level <= 5 || board.locks?.some(gate => board.grid[gate.y][gate.x]) ? 1 : 0;
     tut = null;
     if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
     arrival = !restoring && !reducedMotion.matches ? beginArrival() : null;
@@ -249,7 +249,7 @@
     board.grid.forEach((row,y) => row.forEach((duck,x) => {
       if (!duck) removed.push(y * board.cols + x);
     }));
-    save.nest = {level: board.level, hearts, bumps, removed}; store();
+    save.nest = {level: board.level, keyGates: !!board.locks, hearts, bumps, removed}; store();
   }
 
   function loseHeart() {
@@ -304,11 +304,20 @@
     }
     const block = R.blocker(board, x, y);
     if (block) {
-      sample('quack1', .58, 1.12); say(x, y, 'ก้าบ!');
+      const atGate = block[0] < 0 || block[0] >= board.cols || block[1] < 0 || block[1] >= board.rows;
+      sample('quack1', .58, 1.12); say(x, y, atGate ? 'ประตูยังล็อก' : 'ก้าบ!');
       effects.push({ kind: 'bump', x, y, t: 0 }, { kind: 'shake', x: block[0], y: block[1], t: 0 });
       loseHeart(); return;
     }
     board.grid[y][x] = null;
+    if (duck.key !== undefined) {
+      const lock = board.locks[duck.key];
+      const [dx,dy] = R.DIRS[lock.dir];
+      effects.push({kind:'ripple', x:dx ? (dx<0 ? -.5 : board.cols-.5) : lock.lane,
+        y:dy ? (dy<0 ? -.5 : board.rows-.5) : lock.lane, t:0});
+      paintPen(window.devicePixelRatio || 1);
+      if (board.locks.every(gate => !board.grid[gate.y][gate.x])) $('tip').style.opacity = 0;
+    }
     leaving.push({ duck, x, y, d: 0, age: 0 });
     sample('splash', .37, 1.22, windup); hud();
     if (tut) tutorialNext();
@@ -368,7 +377,7 @@
   };
   $('rules').onclick = () => {
     dialog('วิธีพาเป็ดออกจากคอก', null,
-      'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
+      'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร' + (board.locks?.length ? '\nพาเป็ดที่มีกุญแจออกก่อน เพื่อเปิดประตูรูปเดียวกัน' : '') + '\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
       'กลับไปเล่น', null);
     $('dlgSound').hidden = true;
   };
@@ -499,6 +508,19 @@
     }
   }
 
+  // Both the exit and its carrier wear the same seal, distinguishable by silhouette.
+  function keyBadge(c, x, y, radius, id) {
+    c.save(); c.translate(x,y); c.scale(radius,radius);
+    c.lineWidth = .13; c.strokeStyle = '#493827'; c.fillStyle = id === 0 ? '#ffcf59' : '#91dcff';
+    c.beginPath();
+    if (id === 0) c.arc(0,0,.94,0,2*Math.PI);
+    else { c.moveTo(0,-1.14); c.lineTo(1.12,0); c.lineTo(0,1.14); c.lineTo(-1.12,0); c.closePath(); }
+    c.fill(); c.stroke();
+    c.rotate(-.65); c.lineWidth = .18; c.lineCap = 'round'; c.beginPath();
+    c.arc(-.29,0,.23,0,Math.PI*2); c.moveTo(-.06,0); c.lineTo(.56,0);
+    c.lineTo(.56,.23); c.moveTo(.29,0); c.lineTo(.29,.18); c.stroke(); c.restore();
+  }
+
   function paintPen(dpr) {
     pondLayer.width = canvas.width; pondLayer.height = canvas.height;
     const c = pondLayer.getContext('2d');
@@ -522,6 +544,13 @@
           c.lineWidth = .1; c.strokeStyle = '#22635e'; c.beginPath();
           c.moveTo(-.16,-.13); c.lineTo(0,-.27); c.lineTo(.16,-.13); c.stroke();
           c.lineWidth = .056; c.strokeStyle = '#e7ffe6'; c.stroke();
+          const lock = R.closedLock(board,dir,lane);
+          if (lock) {
+            c.lineWidth = .12; c.strokeStyle = '#594029'; c.beginPath();
+            c.moveTo(-.42,0); c.lineTo(.42,0); c.stroke();
+            c.lineWidth = .055; c.strokeStyle = lock.id === 0 ? '#ffcf59' : '#91dcff'; c.stroke();
+            c.rotate(-ANGLE[dir]-Math.PI/2); keyBadge(c,0,0,.23,lock.id);
+          }
         } else {
           for (const [offset, width, color] of [[.022,.12,'#65452e'],[0,.095,'#d59c57'],[-.022,.028,'#ffe1a0']]) {
             c.lineWidth = width; c.strokeStyle = color; c.beginPath();
@@ -583,6 +612,7 @@
       const pose = offset[positionKey] ? 0 : glancePose(d, time);
       const o = offset[positionKey] || [0, 0];
       duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, pose);
+      if (d.key !== undefined) keyBadge(ctx,ox+(x+.78)*cell+o[0],oy+(y+.23)*cell+o[1],cell*.20,d.key);
     }
     for (const l of leaving) {
       const [dx, dy] = R.DIRS[l.duck.dir];

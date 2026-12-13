@@ -124,7 +124,72 @@
     return { board, score: placed + longestChain * 2 - freeAtStart };
   }
 
-  function generate(level) {
+  const laneOf = (x, y, dir) => DIRS[dir][0] ? y : x;
+
+  // Treat each occupied cell on an exit lane as a prerequisite. A key can only
+  // be carried by a duck that can already escape while its own gate is closed.
+  function addLocks(board) {
+    const nodes = [], byCell = new Map(), gates = new Map();
+    board.grid.forEach((row,y) => row.forEach((duck,x) => {
+      if (!duck || duck.mascot) return;
+      const lane = laneOf(x,y,duck.dir), gate = duck.dir + lane;
+      const node = {x,y,duck,gate,needs:[]};
+      nodes.push(node); byCell.set(y*board.cols+x,node);
+      if (!gates.has(gate)) gates.set(gate,{dir:duck.dir,lane,users:[]});
+      gates.get(gate).users.push(node);
+    }));
+    for (const node of nodes) {
+      for (const [x,y] of path(board.cols,board.rows,node.x,node.y,node.duck.dir)) {
+        const other = byCell.get(y*board.cols+x);
+        if (other) node.needs.push(other);
+      }
+    }
+    function depths(closedGate) {
+      const memo = new Map();
+      function depth(node) {
+        if (!memo.has(node)) {
+          const value = node.gate === closedGate ? Infinity : 1+Math.max(0,...node.needs.map(depth));
+          memo.set(node,value);
+        }
+        return memo.get(node);
+      }
+      nodes.forEach(depth);
+      return memo;
+    }
+    board.locks = [];
+    const count = board.level < 16 ? 1 : 2;
+    for (let i=0; i<count; i++) {
+      const open = depths(null);
+      const targetDepth = Math.min(13, 3+Math.floor((board.level-10)/2)+i*3);
+      let best = null;
+      for (const [gate,entry] of gates) {
+        if (entry.lock) continue;
+        const earliest = Math.min(...entry.users.map(node => open.get(node)));
+        const closed = depths(gate);
+        for (const key of nodes) {
+          const d = closed.get(key);
+          if (!Number.isFinite(d) || key.duck.key !== undefined) continue;
+          // Prefer an early exit held shut until a short, readable sequence releases it.
+          const chained = board.locks.length && key.gate === board.locks[0].gate;
+          const score = Math.min(d-earliest,5)*2 - Math.abs(d-targetDepth)*2
+            - earliest + Math.min(entry.users.length,4) + (chained ? 6 : 0);
+          if (!best || score > best.score) best = {key,gate,entry,score};
+        }
+      }
+      if (!best) break;
+      const {key,gate,entry} = best;
+      const lock = {id:i, gate, dir:entry.dir, lane:entry.lane, x:key.x, y:key.y};
+      entry.lock = lock; key.duck.key = i; board.locks.push(lock);
+      for (const node of entry.users) node.needs.push(key);
+    }
+  }
+
+  function closedLock(board, dir, lane) {
+    return board.locks?.find(lock => lock.dir === dir && lock.lane === lane
+      && board.grid[lock.y][lock.x]);
+  }
+
+  function generate(level, useLocks = true) {
     if (level <= 2) return openNest(level);
     const rand = rng(level * 9973 + 19);
     let best = gatedNest(level, rand);
@@ -133,6 +198,7 @@
       const candidate = gatedNest(level, rand);
       if (candidate.score > best.score) best = candidate;
     }
+    if (useLocks && level >= 10) addLocks(best.board);
     return best.board;
   }
 
@@ -140,7 +206,7 @@
   function blocker(board, x, y) {
     const duck = board.grid[y][x];
     for (const [cx, cy] of path(board.cols, board.rows, x, y, duck.dir)) if (board.grid[cy][cx]) return [cx, cy];
-    if (!hasExit(board, x, y, duck.dir)) {
+    if (!hasExit(board, x, y, duck.dir) || closedLock(board,duck.dir,laneOf(x,y,duck.dir))) {
       const [dx, dy] = DIRS[duck.dir];
       return [dx ? (dx > 0 ? board.cols : -1) : x, dy ? (dy > 0 ? board.rows : -1) : y];
     }
@@ -164,5 +230,5 @@
 
   function stars(bumps) { return bumps === 0 ? 3 : bumps <= 2 ? 2 : 1; }
 
-  window.DuckRules = { DIRS, hasExit, path, generate, blocker, ducklingsLeft, freeDuck, stars };
+  window.DuckRules = { DIRS, hasExit, closedLock, path, generate, blocker, ducklingsLeft, freeDuck, stars };
 })();
