@@ -27,7 +27,7 @@
     try {
       if (!audio) {
         audio = new (window.AudioContext || window.webkitAudioContext)();
-        for (const name of ['base-complete','quack1','splash']) {
+        for (const name of ['base-complete','quack1','splash','pond-music']) {
           clips[name] = fetch(name + '.ogg').then(response => {
             if (!response.ok) throw Error('audio unavailable');
             return response.arrayBuffer();
@@ -38,6 +38,40 @@
     } catch (e) {}
   }
   document.addEventListener('pointerdown', prepareSound, true);
+  let music = null, musicOffset = 0, musicStarted = 0, backgrounded = false;
+  function wantsMusic() {
+    return board && hearts > 0 && save.sound && !backgrounded && !document.hidden &&
+      $('welcome').hidden && $('overlay').hidden && $('ad').hidden;
+  }
+  async function syncMusic() {
+    if (!wantsMusic()) {
+      if (music) {
+        musicOffset = (musicOffset + audio.currentTime - musicStarted) % music.buffer.duration;
+        music.stop(); music = null;
+      }
+      return;
+    }
+    prepareSound();
+    const buffer = await clips['pond-music'];
+    if (!buffer || music || !wantsMusic()) return;
+    const source = audio.createBufferSource(), gain = audio.createGain();
+    source.buffer = buffer; source.loop = true;
+    musicStarted = audio.currentTime;
+    gain.gain.setValueAtTime(0, musicStarted);
+    gain.gain.linearRampToValueAtTime(.24, musicStarted + .12);
+    source.connect(gain); gain.connect(audio.destination);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    music = source; source.start(musicStarted, musicOffset);
+  }
+  // Older installed shells send a pause event and rely on WebView visibility or focus to resume.
+  window.addEventListener('gamebackground', () => { backgrounded = true; syncMusic(); });
+  function foregroundMusic() {
+    if (!document.hidden) { backgrounded = false; syncMusic(); }
+  }
+  window.addEventListener('focus', foregroundMusic);
+  document.addEventListener('visibilitychange', () => document.hidden ? syncMusic() : foregroundMusic());
+  document.addEventListener('pointerdown', () => { if (backgrounded) foregroundMusic(); }, true);
+  let lastQuack = -Infinity;
   function tapTone() {
     prepareSound();
     if (!audio || !save.sound || document.hidden) return;
@@ -52,6 +86,10 @@
     prepareSound();
     const buffer = await clips[name];
     if (!audio || !buffer || !save.sound || document.hidden || (token !== null && token !== celebrationId)) return;
+    if (name === 'quack1') {
+      if (audio.currentTime-lastQuack < .22) return;
+      lastQuack = audio.currentTime;
+    }
     const source = audio.createBufferSource(), gain = audio.createGain();
     source.buffer = buffer; source.playbackRate.value = rate; gain.gain.value = volume;
     source.connect(gain); gain.connect(audio.destination);
@@ -205,7 +243,7 @@
     tut = null;
     if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
     arrival = !restoring && !reducedMotion.matches ? beginArrival() : null;
-    hud(); layout(); coach();
+    hud(); layout(); coach(); syncMusic();
     if (!resume) { delete save.nest; store(); }
   }
 
@@ -281,7 +319,7 @@
       showLoss(status === 1 ? 'ดูวิดีโอจนจบเพื่อรับหัวใจ' : 'วิดีโอยังไม่พร้อม ลองอีกครั้งหรือเริ่มด่านใหม่');
       return;
     }
-    hearts = 2; hud(); checkpoint(); $('overlay').hidden = true;
+    hearts = 2; hud(); checkpoint(); $('overlay').hidden = true; syncMusic();
   };
 
   function tap(x, y) {
@@ -319,7 +357,8 @@
       if (board.locks.every(gate => !board.grid[gate.y][gate.x])) $('tip').style.opacity = 0;
     }
     leaving.push({ duck, x, y, d: 0, age: 0 });
-    sample('splash', .37, 1.22, windup); hud();
+    sample('quack1', duck.mascot ? .58 : .47, duck.mascot ? .90 : 1.06);
+    sample('splash', .27, 1.22, windup); hud();
     if (tut) tutorialNext();
     if (duck.mascot) done = true; else checkpoint();
   }
@@ -358,10 +397,10 @@
     $('dlgBody').textContent = body;
     $('dlgMain').textContent = mainText; onMain = action;
     $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
-    $('overlay').hidden = false;
+    $('overlay').hidden = false; syncMusic();
   }
-  $('dlgMain').onclick = () => { stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); };
-  $('dlgSound').onclick = () => { save.sound = !save.sound; store(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
+  $('dlgMain').onclick = () => { stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); syncMusic(); };
+  $('dlgSound').onclick = () => { save.sound = !save.sound; store(); syncMusic(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
   function menu() {
     const total = Object.values(save.stars).reduce((a, b) => a + b, 0);
     dialog('พักก่อน', null, 'ดาวที่สะสมได้ทั้งหมด ★ ' + total, 'เล่นต่อ', null);
@@ -369,11 +408,9 @@
   }
   $('credits').onclick = () => {
     dialog('เครดิตเสียง', null,
-      'Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเสียงเป็ด · Oculus Audio Pack 01 — Oculus VR, LLC (CC BY 4.0 · ตัดและปรับระดับเสียงใน Nova Duck)\nเสียงน้ำ · sfx-kit — Wyzowl (CC0)',
+      'Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเพลงระหว่างเล่น · Funny Funny Music — MFCC\nเสียงเป็ด · Quack 2 — STU9\nเสียงน้ำ · sfx-kit — Wyzowl (CC0)',
       'กลับ', menu);
-    $('dlgBody').append(document.createElement('br'));
-    const licence = document.createElement('small'); licence.textContent = 'creativecommons.org/licenses/by/4.0/';
-    $('dlgBody').append(licence); $('dlgSound').hidden = true;
+    $('dlgSound').hidden = true;
   };
   $('rules').onclick = () => {
     dialog('วิธีพาเป็ดออกจากคอก', null,
