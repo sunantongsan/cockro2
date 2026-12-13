@@ -4,6 +4,7 @@
   const arrows = ['↑','→','↓','←'], marks = ['●','★'], colors = ['#63d7ff','#ffb4cb'];
   const boardEl = $('board');
   let board, run, tiles, actors, busy = false, epoch = 0, request = 0, pending = 0, action;
+  let practicing = false;
   let save = {level:1,sound:true,best:{}};
   try {
     const prior = JSON.parse(localStorage.getItem('potduck.v1') || '{}');
@@ -11,7 +12,7 @@
     Object.assign(save, JSON.parse(localStorage.getItem(key) || '{}'));
   } catch(e) {}
   function store() { try { localStorage.setItem(key,JSON.stringify(save)); } catch(e) {} }
-  function persist() { save.run = run; store(); }
+  function persist() { if (!practicing) { save.run = run; store(); } }
   function sound(high) {
     if (!save.sound) return;
     try {
@@ -27,7 +28,7 @@
     $('hearts').textContent='♥'.repeat(run.hearts)+'♡'.repeat(3-run.hearts);
     $('hearts').setAttribute('aria-label','หัวใจ '+run.hearts+' จาก 3');
     $('level').textContent='ด่าน '+save.level;
-    for(const id of ['launch','restart','menu','hint']) $(id).disabled=busy;
+    for(const id of ['launch','restart','menu','hint','howTo']) $(id).disabled=busy;
   }
   function start(resume=false) {
     epoch++; busy=false; pending=0; board=R.generate(save.level);
@@ -40,6 +41,54 @@
     $('status').textContent=board.routes.length===2?'ทางแยกสี่ทิศให้เป็ดเดินตรงผ่าน':'หมุนตามเข็มครั้งละ 90°';
     drawBoard(); hud(); persist();
     if (run.won) victory(); else if (!run.hearts) loss();
+  }
+
+  // The practice board uses the same bridge, tap and duck movement as a scored level.
+  // Keep the player's saved board intact while replaying the lesson.
+  function beginPractice() {
+    if (busy || pending) return;
+    practicing=true; epoch++; busy=false;
+    board={n:3,routes:[[3,4,1]],tiles:[
+      null,{kind:'nest',color:0},null,
+      {kind:'start',dir:1,color:0},{kind:'bend',initial:2,solved:3,period:4},null,
+      null,null,null
+    ]};
+    run={turns:[0,0,0,0,2,0,0,0,0],hearts:3};
+    $('overlay').hidden=true;document.body.classList.add('practice');
+    $('level').textContent='ฝึกเล่น';$('howTo').textContent='ข้ามบทสอน';
+    $('guide').textContent='พาเป็ดจากซ้าย เลี้ยวขึ้นไปรังด้านบน';
+    $('status').textContent='แตะสะพานที่มือชี้ 1 ครั้ง ให้ปลายไม้หันเข้าหารัง';
+    $('launch').textContent='ปล่อยเป็ด';$('launch').disabled=true;
+    drawBoard();
+    tiles[4].classList.add('pointHere');
+    tiles[1].classList.add('goalHere');
+  }
+
+  function endPractice() {
+    epoch++; practicing=false; busy=false;
+    save.bridgeLessonSeen=true;store();
+    document.body.classList.remove('practice');
+    $('howTo').textContent='วิธีเล่น';$('launch').textContent='ปล่อยเป็ด';
+    $('launch').classList.remove('pointButton');
+    start(true);
+  }
+
+  async function practiceLaunch() {
+    if (busy || run.turns[4]!==3) return;
+    if (run.won) { endPractice(); return; }
+    busy=true;$('launch').disabled=true;$('launch').classList.remove('pointButton');
+    $('status').textContent='ดูเป็ดเดินตามสะพานแล้วเลี้ยวเข้ารัง';
+    const token=epoch, trip=R.trace(board,run.turns,0);
+    for(let i=1;i<trip.path.length;i++){
+      await delay(360);if(epoch!==token)return;
+      position(0,trip.path[i],R.direction(trip.path[i-1],trip.path[i],board.n),true);
+    }
+    await delay(200);if(epoch!==token)return;
+    busy=false;run.won=true;save.bridgeLessonSeen=true;store();sound(true);
+    $('guide').textContent='ถึงรังแล้ว!';
+    $('status').textContent='ในด่านจริง ให้ต่อปลายสะพานทุกช่วงถึงรังก่อนปล่อยเป็ด';
+    $('launch').disabled=false;$('launch').textContent='เล่นด่าน '+save.level;
+    $('howTo').textContent='กลับเข้าด่าน';
   }
 
   // A continuous deck made of individual wooden planks, viewed from above.
@@ -98,6 +147,16 @@
   function clearMarks(){boardEl.querySelectorAll('.marked,.stuck').forEach(el=>el.classList.remove('marked','stuck'));}
   function rotate(id){
     if(busy || run.won || !run.hearts || !$('overlay').hidden)return;
+    if (practicing) {
+      if (id!==4 || run.turns[id]!==2) return;
+      run.turns[id]=3;haptic();sound(false);
+      tiles[id].firstElementChild.style.transform='rotate(270deg)';
+      tiles[id].classList.remove('pointHere');tiles[id].classList.add('connected');
+      $('guide').textContent='ทางต่อจากเป็ดถึงรังแล้ว';
+      $('status').textContent='แตะปุ่ม “ปล่อยเป็ด” ด้านล่าง แล้วดูเป็ดเดิน';
+      $('launch').disabled=false;$('launch').classList.add('pointButton');
+      return;
+    }
     clearMarks(); run.turns[id]++; run.rotations++; haptic(); sound(false);
     tiles[id].firstElementChild.style.transform='rotate('+run.turns[id]*90+'deg)';
     $('status').textContent='หมุนแล้ว '+run.rotations+' ครั้ง'; persist();
@@ -171,7 +230,8 @@
   $('dlgMain').onclick=()=>{const next=action;action=null;$('overlay').hidden=true;if(next)next();};
   $('menu').onclick=()=>{dialog('พักก่อน','คะแนนการวางแผนเริ่มที่ 100 คะแนน\nปล่อยพลาด −10 · หมุนเกิน −3 · ใช้คำใบ้ −10\nหักแต่ละด้านสูงสุด 40 / 30 / 30 คะแนน','เล่นต่อ',null);$('dlgSound').hidden=false;$('dlgSound').textContent='เสียง '+(save.sound?'เปิด':'ปิด');};
   $('dlgSound').onclick=()=>{save.sound=!save.sound;store();$('dlgSound').textContent='เสียง '+(save.sound?'เปิด':'ปิด');};
-  $('restart').onclick=()=>start();$('hint').onclick=hint;$('launch').onclick=launch;
-  start(true);document.body.dataset.ready='1';
+  $('howTo').onclick=()=>practicing?endPractice():beginPractice();
+  $('restart').onclick=()=>start();$('hint').onclick=hint;$('launch').onclick=()=>practicing?practiceLaunch():launch();
+  start(true);if(!save.bridgeLessonSeen)beginPractice();document.body.dataset.ready='1';
   fetch('patch.json',{cache:'no-store'}).then(r=>r.json()).then(j=>$('ver').textContent='แพตช์ '+j.revision).catch(()=>{});
 })();

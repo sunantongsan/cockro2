@@ -33,3 +33,14 @@ footer{justify-content:center}.pill{box-shadow:0 2px 0 #786c4b}.big{background:#
 h2{margin:0;font-size:26px}#score{font-size:clamp(28px,8vw,40px);color:#ffd277}
 #dlgBody{white-space:pre-line;line-height:1.55;margin:2px 0 9px}#ver{opacity:.7;font-size:11px}
 @media(prefers-reduced-motion:reduce){.tile canvas{transition:none}}
+#howTo{font-size:14px;padding:8px 12px}
+.practice #hearts,.practice #menu,.practice #hint,.practice #restart{display:none}
+.practice #guide{font-weight:650}
+.practice #status{padding:8px 12px;color:#fff0be}
+.practice #launch:disabled{opacity:.5}
+.goalHere::after{content:"รัง";position:absolute;bottom:3%;left:50%;transform:translateX(-50%);background:#214543;color:white;border-radius:10px;padding:0 5px;font-size:12px}
+.pointHere,.pointButton{outline:3px solid #ffde74;outline-offset:-3px;animation:coachPulse 1.2s ease-in-out infinite}
+.pointHere::after{content:"👆";position:absolute;bottom:2%;right:9%;font-size:clamp(21px,6vw,34px);pointer-events:none;filter:drop-shadow(0 1px 2px #21413b)}
+.connected{background:#a2e4b84d}
+@keyframes coachPulse{50%{box-shadow:inset 0 0 0 5px #fff1a599}}
+@media(prefers-reduced-motion:reduce){.pointHere,.pointButton{animation:none}}
