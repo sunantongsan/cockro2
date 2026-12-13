@@ -8,11 +8,24 @@ platform="$sdk/platforms/android-35/android.jar"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 mkdir -p "$out/assets/art" "$out/classes" "$out/dex" android/out
-cp play/{index.html,game.css,game.js,defense.js} "$out/assets/"
-cp play/art/{joi-face,joi,rift-ground,swarm,sentinels}.webp "$out/assets/art/"
+python3 - "$out/assets" <<'PYTHON'
+import hashlib, json, shutil, sys
+from pathlib import Path
+dest = Path(sys.argv[1])
+meta = json.loads(Path("play/patch.json").read_text())
+for f in meta["files"]:
+    src = Path("play") / f["path"]
+    data = src.read_bytes()
+    assert len(data) == f["bytes"] and hashlib.sha256(data).hexdigest() == f["sha256"], src
+    target = dest / f["path"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+shutil.copy("play/patch.json", dest)
+shutil.copy("android/legacy-storage.html", dest)
+PYTHON
 "$bt/aapt2" compile --dir android/res -o "$out/res.zip"
 "$bt/aapt2" link --manifest android/AndroidManifest.xml -I "$platform" -A "$out/assets" -o "$out/raw.apk" "$out/res.zip"
-javac --release 8 -classpath "$platform" -d "$out/classes" android/src/dev/joi/rift/GameActivity.java
+javac --release 8 -classpath "$platform" -d "$out/classes" android/src/dev/joi/rift/*.java
 jar cf "$out/code.jar" -C "$out/classes" .
 "$bt/d8" --lib "$platform" --min-api 24 --output "$out/dex" "$out/code.jar"
 (cd "$out/dex" && zip -q -0 "$out/raw.apk" classes.dex)

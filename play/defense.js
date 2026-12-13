@@ -1,16 +1,18 @@
 'use strict';
 const RiftDefense=(()=>{
   const width=660,height=720,base={x:330,y:360};
-  const pads=Array.from({length:8},(_,i)=>({x:330+Math.sin(i*Math.PI/4)*144,y:360-Math.cos(i*Math.PI/4)*131}));
+  const corners=Array.from({length:8},(_,i)=>({x:330+Math.sin((i-.5)*Math.PI/4)*165,y:360-Math.cos((i-.5)*Math.PI/4)*122}));
+  const pads=corners.map((a,i)=>{const b=corners[(i+1)%8];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}});
+  const wallPrice=12,wallHP=90;
   const kits=[
-    {name:'พัลส์',desc:'ยิงถี่ทีละตัว',color:'#60eff2',cost:30,range:186,power:8,delay:.36},
-    {name:'อาร์ก',desc:'สายฟ้าชิ่ง 3 ตัว',color:'#d8a0ff',cost:42,range:171,power:10,delay:.86},
-    {name:'โนวา',desc:'ระเบิดพลังวงกว้าง',color:'#ffc469',cost:50,range:210,power:24,delay:1.46}
+    {name:'ป้อมปืนกล',desc:'ยิงถี่ทีละตัว',color:'#f1c77d',cost:30,range:186,power:8,delay:.36},
+    {name:'ป้อมปืนคู่',desc:'ยิงพร้อมกันสองเป้า',color:'#e3b777',cost:42,range:171,power:10,delay:.86},
+    {name:'ป้อมปืนใหญ่',desc:'โจมตีเป็นวงกว้าง',color:'#efa75d',cost:50,range:210,power:24,delay:1.46}
   ];
   const waves=8, maxHP=100, names=['เหนือ','ตะวันออก','ใต้','ตะวันตก'];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const bound=(v,a,b)=>Math.max(a,Math.min(v,b));
-  function fresh(){return {version:1,phase:'prep',wave:0,hp:maxHP,scrap:80,baseLevel:1,gunLevel:1,kills:0,hero:{x:330,y:414,target:null,face:1,cool:0},towers:pads.map(()=>null),enemies:[],spawned:0,count:0,spawnIn:0,id:0,order:null,clock:0}}
+  function fresh(){return {version:2,phase:'prep',wave:0,hp:maxHP,scrap:128,baseLevel:1,gunLevel:1,kills:0,hero:{x:330,y:414,target:null,face:1,cool:0},walls:pads.map(()=>0),towers:pads.map(()=>null),enemies:[],spawned:0,count:0,spawnIn:0,id:0,order:null,clock:0}}
   const total=w=>8+w*3;
   const upgrade=t=>Math.ceil(kits[t.type].cost*(.58+t.level*.30));
   const nextSide=(s,n)=>(n+Math.max(0,s.wave-1))%4;
@@ -26,20 +28,21 @@ const RiftDefense=(()=>{
   function estimate(s,pad,type){
     const t=s.towers[pad];if(!pads[pad]||!kits[type])return {why:'เลือกแท่นก่อน'};
     if(t&&t.level>=4)return {why:'ถึงระดับสูงสุดแล้ว'};
-    const price=t?upgrade(t):kits[type].cost;
+    const price=!s.walls[pad]?wallPrice:t?upgrade(t):kits[type].cost;
     return {price,why:s.scrap<price?'เงินไม่พอ':''};
   }
   function order(s,pad,type){
     if(!['prep','wave'].includes(s.phase))return 'การต่อสู้จบแล้ว';
     const {why}=estimate(s,pad,type);if(why)return why;
-    const p=pads[pad];move(s,p.x,p.y+12);s.order={pad,type,time:0};return '';
+    const p=pads[pad];move(s,p.x,p.y+12);s.order={pad,type,time:0,wall:!s.walls[pad]};return '';
   }
   function deploy(s,dt,events){
     const job=s.order;if(!job||dist(s.hero,pads[job.pad])>25)return;
     job.time+=dt;if(job.time<.55)return;
     const t=s.towers[job.pad],{price,why}=estimate(s,job.pad,job.type);s.order=null;
-    if(why)return;
+    if(why||job.wall!==!s.walls[job.pad])return;
     s.scrap-=price;
+    if(job.wall){s.walls[job.pad]=wallHP;events.push({kind:'wall',pad:job.pad});return}
     if(t)t.level++;else s.towers[job.pad]={type:job.type,level:1,cool:0};
     events.push({kind:'build',pad:job.pad});
   }
@@ -62,13 +65,28 @@ const RiftDefense=(()=>{
     const hit=(from,e,amount)=>{e.hp-=amount;e.flash=.13;events.push({kind:'shot',type,x:from.x,y:from.y,tx:e.x,ty:e.y})};
     hit(p,target,power);
     if(type===1){
-      const used=new Set([target.id]);let last=target;
-      for(let i=0;i<2;i++){const e=closest(s.enemies,last,87,used);if(!e)break;hit(last,e,power*.72);used.add(e.id);last=e}
+      const second=closest(s.enemies,p,k.range+9*(level-1),new Set([target.id]));
+      if(second)hit(p,second,power*.85);
     }else if(type===2){
       for(const e of s.enemies)if(e!==target&&dist(e,target)<64)e.hp-=power*.84;
       events.push({kind:'blast',x:target.x,y:target.y});
     }
     return true;
+  }
+  function blockingWall(s,x,y,nx,ny){
+    const dx=nx-x,dy=ny-y;
+    for(let i=0;i<8;i++){
+      if(!s.walls[i])continue;
+      const a=corners[i],b=corners[(i+1)%8],sx=b.x-a.x,sy=b.y-a.y,den=dx*sy-dy*sx;
+      if(Math.abs(den)<1e-8)continue;
+      const rx=a.x-x,ry=a.y-y,t=(rx*sy-ry*sx)/den,u=(rx*dy-ry*dx)/den;
+      if(t>=0&&t<=1&&u>=0&&u<=1)return i;
+    }
+    return -1;
+  }
+  function repair(s,i){
+    if(!['prep','wave'].includes(s.phase)||!s.walls[i]||s.walls[i]>=wallHP||s.scrap<8)return false;
+    s.scrap-=8;s.walls[i]=wallHP;return true;
   }
   function step(s,dt,rng=Math.random){
     const ev=[];if(!['wave','prep'].includes(s.phase))return ev;
@@ -92,7 +110,18 @@ const RiftDefense=(()=>{
         const value=e.boss?28:e.type===2?8:5;s.kills++;s.scrap+=value;ev.push({kind:'pop',x:e.x,y:e.y,type:e.type,value});continue;
       }
       e.flash=Math.max(0,e.flash-dt);const dx=base.x-e.x,dy=base.y-e.y;e.angle=Math.atan2(dy,dx)+Math.sin(s.clock*3+e.seed)*(e.type===1?.33:.1);
-      e.x+=Math.cos(e.angle)*e.speed*dt;e.y+=Math.sin(e.angle)*e.speed*dt;
+      const nx=e.x+Math.cos(e.angle)*e.speed*dt,ny=e.y+Math.sin(e.angle)*e.speed*dt;
+      const wall=blockingWall(s,e.x,e.y,nx,ny);
+      if(wall>=0){
+        e.bite=Math.max(0,(e.bite||0)-dt);
+        if(!e.bite){
+          s.walls[wall]=Math.max(0,s.walls[wall]-(e.boss?32:e.type===2?14:7));e.bite=.75;
+          if(!s.walls[wall])s.towers[wall]=null;
+          ev.push({kind:'bite',x:e.x,y:e.y});
+        }
+        continue;
+      }
+      e.x=nx;e.y=ny;
       if(dist(e,base)<31){s.hp=Math.max(0,s.hp-(e.boss?27:e.type===2?10:5));e.escaped=true;ev.push({kind:'breach',x:e.x,y:e.y})}
     }
     s.enemies=s.enemies.filter(e=>e.hp>0&&!e.escaped);
@@ -110,6 +139,6 @@ const RiftDefense=(()=>{
     s.scrap-=cost;s[key]++;if(key==='baseLevel')s.hp=Math.min(shieldMax(s),s.hp+60);
     return true;
   }
-  return {width,height,base,pads,kits,waves,maxHP,shieldMax,improveCost,improve,names,fresh,begin,step,move,order,estimate,upgrade,nextSide,total,dist};
+  return {width,height,base,pads,corners,wallPrice,wallHP,repair,kits,waves,maxHP,shieldMax,improveCost,improve,names,fresh,begin,step,move,order,estimate,upgrade,nextSide,total,dist};
 })();
 if(typeof module!=='undefined')module.exports=RiftDefense;

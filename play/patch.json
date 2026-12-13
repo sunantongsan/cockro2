@@ -1,0 +1,51 @@
+{
+  "revision": 2,
+  "minEngine": 2,
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 2199,
+      "sha256": "037dbe7206836050c529ba5d18a20c42f6f9484ace9ba99170089ed1845df5d8"
+    },
+    {
+      "path": "game.css",
+      "bytes": 8082,
+      "sha256": "a0025dd27bf3c9a2d13473e644a36b1791cdd0f628401b97aed0e71d2e585dde"
+    },
+    {
+      "path": "game.js",
+      "bytes": 16664,
+      "sha256": "0dba87777bf5001e550a9b13c2ca97bf507c606e3e3185f7a751b8e679b7a75c"
+    },
+    {
+      "path": "defense.js",
+      "bytes": 7761,
+      "sha256": "3a6ba71ca2a394abbb5a835ebc8d7befeda0872b07bcb8e4dea59e4aae3b35a1"
+    },
+    {
+      "path": "art/joi.webp",
+      "bytes": 210068,
+      "sha256": "a43f62d9d795c1cc1ebde1c08e061968651b63b6046fd7e0d457379b9a8cea65"
+    },
+    {
+      "path": "art/joi-face.webp",
+      "bytes": 4262,
+      "sha256": "790fee56cddc25d16314cb9853718943ae748298a7870a459584c4b6f79e00e3"
+    },
+    {
+      "path": "art/desert-ground.webp",
+      "bytes": 226448,
+      "sha256": "7e5a39509560fe12eff480a2d291dcc69f338a5ba92871a8e0d9bbd34416fa7d"
+    },
+    {
+      "path": "art/giant-insects.webp",
+      "bytes": 54478,
+      "sha256": "8d37a2c1ac6eb3956a55e4514f179c3025a58304aab55485ec4dba6db67f504f"
+    },
+    {
+      "path": "art/homestead-defense.webp",
+      "bytes": 109318,
+      "sha256": "05a03b0ef21b6802495209d4d464ff314acb49432390620ac80ec2ba276f121d"
+    }
+  ]
+}
