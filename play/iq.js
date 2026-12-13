@@ -1,104 +1,97 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const rand = n => Math.floor(Math.random() * n);
-  function shuffle(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = rand(i + 1);
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  }
+  // Rows run north to south. T is the lost duck, P holds the lily latch, B is the barrier.
+  const map = ['L...RD', '..R.U.', 'L..U..', 'T.UBD.', '.P.R..', '....L.'];
+  const directions = {L:'left', R:'right', U:'up', D:'down', T:'right', P:'down'};
+  const angles = {down:0, left:90, up:180, right:270};
+  const names = {down:'ลง',left:'ซ้าย',up:'ขึ้น',right:'ขวา'};
+  const arrows = {down:'↓',left:'←',up:'↑',right:'→'};
+  const gates = {left:[0,2,5], right:[0,1,3,4], up:[2,3,4], down:[1,4,5]};
+  const minimum = 9;
+  let board, cells, latch, taps, finished, generation = 0;
 
-  function numbers(tier) {
-    const start = 2 + rand(8), step = 2 + rand(4), extra = 1 + rand(3);
-    const series = [start];
-    for (let i = 0; i < 4; i++) {
-      const prev = series[i];
-      series.push(tier === 2 ? prev * 2 + extra : prev + step + (tier === 1 ? i : 0));
-    }
-    const answer = series.pop();
-    const explanation = [`บวก ${step} ทุกครั้ง`, 'จำนวนที่บวกเพิ่มขึ้นครั้งละ 1', `คูณ 2 แล้วบวก ${extra} ทุกครั้ง`][tier];
-    return {prompt:'จำนวนถัดไปคืออะไร?', clue:series.join('   ·   ') + '   ·   ?', answer,
-      choices:[answer, answer - 1, answer + step, answer + 1], explanation};
-  }
+  function cellAt(x,y) { return cells[y * board.cols + x]; }
+  function note(text) { $('rescueNote').textContent = text; }
 
-  function directions(tier) {
-    const arrows = ['↑','↗','→','↘','↓','↙','←','↖'];
-    let pos = rand(8);
-    const sign = rand(2) ? 1 : -1;
-    const trail = [arrows[pos]];
-    for (let i = 0; i < 5; i++) {
-      const steps = tier === 2 ? (i % 2 ? 2 : 1) : (tier ? 1 : 2);
-      pos = (pos + sign * steps + 8) % 8;
-      trail.push(arrows[pos]);
-    }
-    const answer = trail.pop();
-    const turn = sign === 1 ? 'ตามเข็ม' : 'ทวนเข็ม';
-    return {prompt:'ลูกศรถัดไปชี้ไปทางไหน?', clue:trail.join('  ') + '  ?',
-      choices:[answer, ...shuffle(arrows.filter(x => x !== answer)).slice(0,3)], answer,
-      explanation:'หมุน' + turn + 'นาฬิกา ' + ['ครั้งละ 90°','ครั้งละ 45°','สลับ 45° และ 90°'][tier]};
-  }
-
-  function order(tier) {
-    const names = shuffle(['บัว','ข้าว','ส้ม','ฟ้า']);
-    const clues = names.slice(1).map((name,i) => tier && rand(2)
-      ? name + ' อยู่หลัง ' + names[i] : names[i] + ' อยู่หน้า ' + name);
-    if (tier) shuffle(clues);
-    const place = tier === 0 ? 0 : 1 + rand(2);
-    return {prompt:'เป็ดชื่ออะไรอยู่' + ['หน้าสุด','อันดับสอง','อันดับสาม'][place] + '?',
-      clue:clues.join('\n'), choices:names.slice(), answer:names[place], explanation:'จากหน้าไปหลัง · ' + names.join(' → ')};
-  }
-
-  let round, index, scores, answered;
-  const skills = ['จำนวน','ทิศทาง','ตรรกะ'];
-  function question() {
-    const q = round[index];
-    answered = false;
-    $('iqProgress').textContent = 'ข้อ ' + (index + 1) + ' / 9 · ' + skills[index % 3];
-    $('iqBar').value = index; $('iqPrompt').textContent = q.prompt; $('iqClue').textContent = q.clue;
-    $('iqChoices').replaceChildren(); $('iqFeedback').textContent = ''; $('iqNext').hidden = true;
-    for (const choice of shuffle(q.choices.slice())) {
-      const button = document.createElement('button');
-      button.textContent = choice;
-      button.onclick = () => {
-        if (answered) return;
-        answered = true;
-        const correct = choice === q.answer;
-        if (correct) scores[index % 3]++;
-        for (const b of $('iqChoices').children) {
-          b.disabled = true;
-          if (b.textContent === String(q.answer)) b.className = 'correct';
-        }
-        if (!correct) button.className = 'miss';
-        $('iqFeedback').textContent = (correct ? 'ถูกต้อง · ' : 'คำตอบคือ ' + q.answer + ' · ') + q.explanation;
-        $('iqNext').textContent = index === 8 ? 'ดูผล' : 'ข้อต่อไป'; $('iqNext').hidden = false;
-      };
-      $('iqChoices').append(button);
-    }
-  }
-  function result() {
-    const points = scores.reduce((a,b) => a+b, 0);
-    let best = points;
-    try {
-      best = Math.max(points, Number(localStorage.getItem('potduck.iq.best')) || 0);
-      localStorage.setItem('potduck.iq.best', String(best));
-    } catch(e) {}
-    $('iqProgress').textContent = 'สถิติสูงสุด ' + best + ' / 9'; $('iqBar').value = 9;
-    $('iqPrompt').textContent = 'ตอบถูก ' + points + ' จาก 9 ข้อ';
-    $('iqClue').textContent = skills.map((s,i) => s + '   ' + scores[i] + ' / 3').join('\n');
-    $('iqChoices').replaceChildren(); $('iqFeedback').textContent = 'คะแนนฝึกคิดเฉพาะเกมนี้';
-    $('iqNext').textContent = 'ลองชุดใหม่'; $('iqNext').hidden = false;
-  }
   function start() {
-    round = [];
-    for (let tier = 0; tier < 3; tier++) round.push(numbers(tier), directions(tier), order(tier));
-    index = 0; scores = [0,0,0]; question();
+    generation++; taps = 0; finished = false;
+    board = {cols:map[0].length, rows:map.length, gates, grid:[]};
+    cells = []; $('rescueBoard').replaceChildren(); $('rescueResult').hidden = true;
+    $('rescueCount').textContent = '0 แตะ';
+    note('เป็ดเดินตามลูกศร • ปล่อยเป็ดบนใบบัวเพื่อเปิดประตูไม้');
+    map.forEach((row,y) => {
+      const ducks = []; board.grid.push(ducks);
+      [...row].forEach((symbol,x) => {
+        const cell = document.createElement('div'); cell.className = 'rescueCell';
+        if (!y && !gates.up.includes(x)) cell.classList.add('railN');
+        if (y === board.rows-1 && !gates.down.includes(x)) cell.classList.add('railS');
+        if (!x && !gates.left.includes(y)) cell.classList.add('railW');
+        if (x === board.cols-1 && !gates.right.includes(y)) cell.classList.add('railE');
+        cells.push(cell); $('rescueBoard').append(cell);
+        if (symbol === 'B') {
+          ducks.push({barrier:true}); latch = [x,y]; cell.classList.add('latch');
+          cell.setAttribute('aria-label','ประตูไม้'); return;
+        }
+        const dir = directions[symbol];
+        if (!dir) { ducks.push(null); return; }
+        const duck = {dir, target:symbol === 'T', switchDuck:symbol === 'P'};
+        ducks.push(duck);
+        if (duck.switchDuck) cell.classList.add('lily');
+        const button = document.createElement('button');
+        button.className = 'rescueDuck'; button.dataset.x = x; button.dataset.y = y;
+        button.setAttribute('aria-label', (duck.target ? 'ลูกเป็ดโบฟ้า' : duck.switchDuck ? 'เป็ดบนใบบัว' : 'เป็ด') + ' หัน' + names[dir]);
+        button.style.setProperty('--heading', angles[dir] + 'deg');
+        const bird = document.createElement('span'); bird.className = 'bird';
+        if (duck.target) bird.classList.add('bow');
+        const arrow = document.createElement('span'); arrow.className = 'heading ' + dir; arrow.textContent = arrows[dir];
+        button.append(bird,arrow); button.onclick = () => move(x,y,button);
+        cell.append(button);
+      });
+    });
   }
-  $('iqNext').onclick = () => {
-    if (index === 9) { start(); return; }
-    if (!answered) return;
-    if (++index === 9) result(); else question();
-  };
+
+  function move(x,y,button) {
+    const duck = board.grid[y][x];
+    if (!duck || finished) return;
+    const rules = window.DuckRules;
+    if (window.PotDuckTouch) window.PotDuckTouch.tap();
+    taps++; $('rescueCount').textContent = taps + ' แตะ';
+    const blocked = rules.blocker(board,x,y);
+    if (blocked) {
+      const [bx,by] = blocked;
+      const blocker = cellAt(bx,by);
+      note(board.grid[by]?.[bx]?.barrier ? 'ประตูไม้ยังปิดอยู่' : 'มีเป็ดขวางทางอยู่');
+      if (blocker) blocker.animate([{backgroundColor:'#ffd688aa'},{backgroundColor:'transparent'}],360);
+      button.animate([{transform:'translateX(0)'},{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'translateX(0)'}],180);
+      return;
+    }
+    board.grid[y][x] = null;
+    button.disabled = true;
+    if (duck.switchDuck) {
+      const [lx,ly] = latch; board.grid[ly][lx] = null;
+      cellAt(lx,ly).classList.remove('latch');
+      cellAt(x,y).classList.add('released'); note('ประตูไม้เปิดแล้ว');
+    } else note(duck.target ? 'กลับถึงแม่แล้ว' : 'เปิดทางแล้ว');
+    const [dx,dy] = rules.DIRS[duck.dir];
+    const distance = rules.path(board.cols,board.rows,x,y,duck.dir).length + 1;
+    const stamp = generation;
+    if (duck.target) finished = true;
+    button.style.zIndex = '3';
+    const trip = button.animate([
+      {transform:'scale(1)',opacity:1},
+      {transform:'scale(.90,1.06)',opacity:1,offset:.14},
+      {transform:'translate('+dx*distance*100+'%,'+dy*distance*100+'%)',opacity:0.1}
+    ], {duration:200 + 55*distance,easing:'ease-in',fill:'forwards'});
+    trip.onfinish = () => {
+      button.remove(); trip.cancel();
+      if (duck.target && stamp === generation) {
+        $('rescueResult').hidden = false;
+        $('rescueScore').textContent = 'คุณใช้ ' + taps + ' แตะ · ทางสั้นที่สุด ' + minimum + ' แตะ';
+      }
+    };
+  }
+
   $('playIQ').onclick = () => { $('modeHome').hidden = true; $('iqPage').hidden = false; start(); };
-  $('iqBack').onclick = () => { $('iqPage').hidden = true; $('modeHome').hidden = false; };
+  $('rescueRestart').onclick = start;
+  $('iqBack').onclick = () => { generation++; $('iqPage').hidden = true; $('modeHome').hidden = false; };
 })();

@@ -22,12 +22,15 @@
 <div id="modeHome" class="fullPage"><div class="modeContent">
   <img class="homeDuck" src="pot-duck-wai.webp" alt=""><h1>เป็ดหัวหม้อ</h1>
   <button class="modeCard" id="playNest"><strong>พาเป็ดออกจากคอก</strong><small id="nestLevel"></small></button>
-  <button class="modeCard iqCard" id="playIQ"><strong>ท้าทายไอคิว</strong><small>9 ข้อ · จำนวน ทิศทาง และตรรกะ</small></button>
+  <button class="modeCard iqCard" id="playIQ"><strong>ท้าทายไอคิว</strong><small>ช่วยลูกเป็ดหลงฝูง</small></button>
 </div></div>
-<div id="iqPage" class="fullPage" hidden><div class="iqContent">
-  <button class="quiet" id="iqBack">‹ เลือกโหมด</button><h1>ท้าทายไอคิว</h1>
-  <p id="iqProgress"></p><progress id="iqBar" max="9" value="0"></progress>
-  <h2 id="iqPrompt"></h2><div id="iqClue"></div><div id="iqChoices"></div>
-  <p id="iqFeedback" role="status"></p><button id="iqNext" class="big" hidden></button>
-</div></div>
+<div id="iqPage" class="fullPage" hidden><section class="rescue" aria-labelledby="rescueTitle">
+  <div class="rescueNav"><button class="quiet" id="iqBack">‹ เลือกโหมด</button><span id="rescueCount">0 แตะ</span></div>
+  <h1 id="rescueTitle">ช่วยลูกเป็ดหลงฝูง</h1>
+  <p class="rescueGoal">เปิดทางให้ลูกเป็ดโบฟ้ากลับไปหาแม่</p>
+  <div class="rescueScene"><div id="rescueBoard" role="group" aria-label="คอกเป็ด"></div><div class="mother" aria-label="แม่เป็ดรอที่ประตู"><span></span></div></div>
+  <p id="rescueNote" role="status"></p>
+  <div id="rescueResult" hidden><strong>เจอแม่แล้ว!</strong><p id="rescueScore"></p></div>
+  <button id="rescueRestart" class="quiet">↺ ลองใหม่</button>
+</section></div>
 <script src="iq.js"></script><script src="defense.js"></script><script src="game.js"></script></body></html>
