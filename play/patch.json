@@ -1,5 +1,5 @@
 {
-  "revision": 20,
+  "revision": 21,
   "minEngine": 2,
   "files": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "path": "game.js",
-      "bytes": 36651,
-      "sha256": "9226c9d0f97cb958e9b42e5f45b336ecfa1f132bcd775929d39bca2f57b575bd"
+      "bytes": 36291,
+      "sha256": "aa8325aee005b399340bc215ba69044162a016e98cbfba38e28b6f19a30c889f"
     },
     {
       "path": "defense.js",
@@ -51,16 +51,6 @@
       "path": "base-complete.ogg",
       "bytes": 56288,
       "sha256": "77c5dcb21c5d8f5bae20ab1c536c92ea29eb486c4a25c88fb5da19ce3cae0cc0"
-    },
-    {
-      "path": "quack1.ogg",
-      "bytes": 8373,
-      "sha256": "9ec160a3c1c6470b6a760e18f0c30c240afd8cdcd7e35c2971a94d68133be531"
-    },
-    {
-      "path": "splash.ogg",
-      "bytes": 7208,
-      "sha256": "915c2b6c83580f5da994af18f8abd7e25f1c39836e661689cacb3148777934bd"
     },
     {
       "path": "welcome-pond.webp",
