@@ -1,26 +1,26 @@
 {
-  "revision": 13,
+  "revision": 14,
   "minEngine": 2,
   "files": [
     {
       "path": "index.html",
-      "bytes": 1651,
-      "sha256": "f94f27381639234294348f529b1ed7035a471a0caf4cda4ac13ca68929fb3df2"
+      "bytes": 1878,
+      "sha256": "70806d03f04fedba4f5566c010c115ef4e9974b6d7c67280eaf827f1ebb89b4e"
     },
     {
       "path": "game.css",
-      "bytes": 4604,
-      "sha256": "5a6d09a4bb13e8de81b9a02ffaca2bebd4a3098200e7fe6508f33d71af76c03b"
+      "bytes": 4707,
+      "sha256": "e312539ec7c81980f9ea09842424e27044480a4b368db6f0c15f2d323c96e80a"
     },
     {
       "path": "game.js",
-      "bytes": 15057,
-      "sha256": "70c300a31f21b77ffd4e2efafb7ec0417fc5bde8224abd42e3de73f1f5fe0d2f"
+      "bytes": 23401,
+      "sha256": "777f9aed27870b9a5ade8eab5152c46591234af6ca523eb51e66f0713cb0ca90"
     },
     {
       "path": "defense.js",
-      "bytes": 5606,
-      "sha256": "4936bc10976857bf2065608d2a0c3131d42abd993580b4d47a0661201d23b6ad"
+      "bytes": 6983,
+      "sha256": "5bfdaeab2b7ba4fcb5321c7e9db374e7330268f7551d6fcf45f12e467cd1887f"
     },
     {
       "path": "ducks.webp",

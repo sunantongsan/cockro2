@@ -1,8 +1,22 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#234f4d"><title>เป็ดหัวหม้อ · จัดทางกลับรัง</title><link rel="stylesheet" href="game.css"></head><body>
-<header><button id="menu" class="round" aria-label="เมนู">☰</button><button id="howTo" class="pill">วิธีเล่น</button><b id="level"></b><strong id="hearts"></strong></header>
-<main><h1>จัดทางให้ลูกเป็ดกลับรัง</h1><p id="guide" aria-live="polite"></p><div id="board" role="group" aria-label="กระดานหมุนสะพาน"></div><p id="status" role="status"></p></main>
-<footer><button id="hint" class="pill">คำใบ้</button><button id="launch" class="big">ปล่อยเป็ด</button><button id="restart" class="pill">เริ่มใหม่</button></footer>
-<div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
-<img id="wai" src="pot-duck-wai.webp" alt="เป็ดหัวหม้อไหว้" hidden><h2 id="dlgTitle"></h2><strong id="score" hidden></strong><p id="dlgBody"></p><button id="dlgMain" class="big"></button><button id="reward" class="pill" hidden>ดูวิดีโอ +2 ♥</button><button id="dlgSound" class="pill" hidden></button><small id="ver"></small>
-</section></div><div id="ad" hidden>กำลังเปิดโฆษณา…</div>
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#3fa7c9"><title>เป็ดหัวหม้อ</title><link rel="stylesheet" href="game.css"></head><body>
+<header>
+  <button id="menu" class="round" aria-label="เมนู">☰</button>
+  <div class="title"><small>ด่าน</small><b id="level">1</b></div>
+  <div class="count"><span>ลูกเป็ดในรัง</span><b id="left">0</b></div>
+</header>
+<p id="tip">แตะลูกเป็ด มันจะเดินไปทางที่หันหน้า · ถ้ามีตัวขวาง จะเดินไม่ได้</p>
+<main><canvas id="board" aria-label="รังลูกเป็ด"></canvas><div id="coach" hidden></div></main>
+<footer>
+  <div class="bumps"><b id="hearts" aria-live="polite">♥♥♥</b><i id="starsNow">★★★</i></div>
+  <button id="hint" class="pill">💡 คำใบ้</button>
+  <button id="restart" class="pill">↺ เริ่มใหม่</button>
+</footer>
+<canvas id="shade" hidden></canvas>
+<div id="ad" hidden><small>กำลังเปิดโฆษณา…</small></div>
+<div id="overlay" hidden><section role="dialog" aria-labelledby="dlgTitle" aria-modal="true">
+  <img id="wai" src="pot-duck-wai.webp" alt="เป็ดหัวหม้อยกปีกไหว้" hidden><h2 id="dlgTitle"></h2><div id="dlgStars"></div><p id="dlgBody"></p>
+  <button id="dlgMain" class="big"></button><button id="dlgSound" class="pill"></button>
+  <button id="reward" class="pill" hidden></button><button id="rules" class="pill" hidden>วิธีเล่น</button><small id="ver"></small>
+</section></div>
 <script src="defense.js"></script><script src="game.js"></script></body></html>
