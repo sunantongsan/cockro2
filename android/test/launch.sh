@@ -16,11 +16,11 @@ adb install -r android/out/Joi-Rift-Defense.apk
 adb install -r "$work/smoke.apk"
 latest=$(curl -fsS "https://raw.githubusercontent.com/sunantongsan/cockro2/main/play/patch.json?time=$(date +%s)" | jq -r .revision)
 launch(){
-  adb shell am instrument -w -e revision "$latest" dev.joi.smoke/dev.joi.smoke.Runner | tee "$work/result"
+  adb shell am instrument -w -e mode "$1" -e revision "$latest" dev.joi.smoke/dev.joi.smoke.Runner | tee "$work/result"
   grep -F "PATCH_OK $latest " "$work/result" >/dev/null
 }
-launch
+launch online
 adb shell am force-stop dev.joi.rift.test
 adb shell svc wifi disable
 adb shell svc data disable
-launch
+launch offline

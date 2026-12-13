@@ -9,7 +9,18 @@ import java.util.concurrent.*;
 
 public final class Runner extends Instrumentation {
     private String revision;
-    public void onCreate(Bundle args) {super.onCreate(args); revision=args.getString("revision"); start();}
+    private boolean offline;
+    private String probe() {
+        return "(function(){const action=document.getElementById('lessonAction');"
+            + "if(!action||!action.textContent)return 'loading';"
+            + "const title=document.getElementById('lessonTitle').textContent;"
+            + "const wallet=document.getElementById('wallet').textContent;"
+            + (offline ? "" : "if(!action.disabled&&(title==='กั้นทางเข้าบ้านจ่อย'||title==='ติดป้อมบนกำแพง')){action.click();return 'building'}")
+            + "if(title!=='เตรียมรับฝูงแรก'||wallet!=='86')return title+' '+wallet;"
+            + "document.getElementById('pause').click();"
+            + "return document.getElementById('dialogTag').textContent+'|'+action.textContent+'|'+wallet;})()";
+    }
+    public void onCreate(Bundle args) {super.onCreate(args); revision=args.getString("revision"); offline="offline".equals(args.getString("mode")); start();}
     private WebView web(View v) {
         if(v instanceof WebView)return (WebView)v;
         if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView w=web(g.getChildAt(i));if(w!=null)return w;}}
@@ -27,10 +38,10 @@ public final class Runner extends Instrumentation {
                 runOnMainSync(()->{
                     WebView w=web(a.getWindow().getDecorView());
                     if(w==null){result.offer("welcome");return;}
-                    w.evaluateJavascript("(function(){var l=document.getElementById('launch'),p=document.getElementById('pause');if(l&&l.textContent&&p){p.click();return document.getElementById('dialogTag').textContent+'|'+l.textContent};return location.href+' '+document.body.innerText.slice(0,110)})()",value->result.offer(value==null?"null":value));
+                    w.evaluateJavascript(probe(),value->result.offer(value==null?"null":value));
                 });
                 last=result.poll(2,TimeUnit.SECONDS);
-                if(last!=null && last.contains("แพตช์ "+revision+"|เริ่มระลอก 1")){
+                if(last!=null && last.contains("แพตช์ "+revision+"|เริ่มรับฝูงมด|86")){
                     output.putString("result","PATCH_OK "+revision+" "+last); finish(Activity.RESULT_OK,output);return;
                 }
             }
