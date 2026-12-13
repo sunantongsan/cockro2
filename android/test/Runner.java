@@ -11,12 +11,12 @@ public final class Runner extends Instrumentation {
     private String revision;
     private boolean offline;
     private String probe() {
-        // Waits for the duck puzzle, then (online only) walks one free duckling out of the nest.
-        return "(function(){if(!window.PotDuck||document.body.dataset.ready!=='1')return 'loading';"
+        return "(function(){if(document.body.dataset.ready!=='1')return 'loading';"
             + "const ver=document.getElementById('ver').textContent;if(!ver)return 'version';"
-            + (offline ? "" : "if(!document.getElementById('modeHome').hidden) document.getElementById('playNest').click();const b=PotDuck.board,f=DuckRules.freeDuck(b);const n=DuckRules.ducklingsLeft(b);if(f&&n>0&&!window.__tapped){window.__tapped=n;PotDuck.tap(f[0],f[1]);}"
-                + "if(window.__tapped&&DuckRules.ducklingsLeft(b)!==window.__tapped-1)return 'tap failed';")
-            + "return ver+'|ducks';})()";
+            + "const bridge=document.querySelector('#board button.tile');if(!bridge)return 'bridge missing';"
+            + (offline ? "" : "if(!window.__turned){const art=bridge.firstElementChild,old=art.style.transform;"
+                + "bridge.click();if(art.style.transform===old)return 'turn failed';window.__turned=true;}")
+            + "return ver+'|bridges';})()";
     }
     public void onCreate(Bundle args) {super.onCreate(args); revision=args.getString("revision"); offline="offline".equals(args.getString("mode")); start();}
     private WebView web(View v) {
@@ -39,7 +39,7 @@ public final class Runner extends Instrumentation {
                     w.evaluateJavascript(probe(),value->result.offer(value==null?"null":value));
                 });
                 last=result.poll(2,TimeUnit.SECONDS);
-                if(last!=null && last.contains("แพตช์ "+revision+"|ducks")){
+                if(last!=null && last.contains("แพตช์ "+revision+"|bridges")){
                     output.putString("result","PATCH_OK "+revision+" "+last); finish(Activity.RESULT_OK,output);return;
                 }
             }

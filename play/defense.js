@@ -1,168 +1,125 @@
-// Puzzle rules and level generator for "เป็ดหัวหม้อ".
-// (The file keeps the name defense.js because the installed Android shell requires it in every patch.)
-(function () {
-  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  const DIR_NAMES = Object.keys(DIRS);
-
-  function rng(seed) {
-    let a = seed >>> 0;
-    return function () {
-      a = (a + 0x6D2B79F5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+// The installed Android patcher requires this entry filename.
+(() => {
+  const steps = [[0,-1],[1,0],[0,1],[-1,0]];
+  const opposite = dir => (dir + 2) % 4;
+  function direction(a, b, size) {
+    return steps.findIndex(([x,y]) => a % size + x === b % size && Math.floor(a/size) + y === Math.floor(b/size));
   }
-
-  // Cells a duck at (x,y) walks over on its way out, in order.
-  function path(cols, rows, x, y, dir) {
-    const [dx, dy] = DIRS[dir];
-    const cells = [];
-    for (let cx = x + dx, cy = y + dy; cx >= 0 && cy >= 0 && cx < cols && cy < rows; cx += dx, cy += dy) cells.push([cx, cy]);
-    return cells;
+  function random(seed) {
+    return () => { seed = (Math.imul(seed,1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   }
-
-  function size(level) {
-    return { cols: Math.min(4 + Math.floor(level / 4), 8), rows: Math.min(4 + Math.floor(level / 3), 11) };
+  function neighbour(id, dir, n) {
+    const [dx,dy] = steps[dir], x = id % n + dx, y = Math.floor(id/n) + dy;
+    return x < 0 || x >= n || y < 0 || y >= n ? -1 : x + y*n;
   }
-
-  // Build a level backwards from an empty nest: each duck is placed only where its way out is
-  // still empty, so taking them away in the reverse order always works. Every level is solvable.
-  function openNest(level) {
-    const { cols, rows } = size(level);
-    const rand = rng(level * 9973 + 7);
-    const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
-    const mx = Math.floor((cols - 1) / 2), my = Math.floor((rows - 1) / 2);
-    grid[my][mx] = { mascot: true, dir: DIR_NAMES[Math.floor(rand() * 4)] };
-    const target = Math.round(cols * rows * Math.min(0.55 + level * 0.03, 0.9));
-    let placed = 0;
-    for (let tries = 0; tries < 4000 && placed < target; tries++) {
-      const x = Math.floor(rand() * cols), y = Math.floor(rand() * rows);
-      if (grid[y][x]) continue;
-      const options = DIR_NAMES.filter(d => path(cols, rows, x, y, d).every(([cx, cy]) => !grid[cy][cx]));
-      if (!options.length) continue;
-      // Later levels favour long ways out, so fewer ducks are free at the start.
-      const longest = options.reduce((a, d) => path(cols, rows, x, y, d).length > path(cols, rows, x, y, a).length ? d : a);
-      const dir = rand() < Math.min(0.3 + level * 0.04, 0.85) ? longest : options[Math.floor(rand() * options.length)];
-      grid[y][x] = { dir };
-      placed++;
-    }
-    return { level, cols, rows, grid };
-  }
-
-  function shuffledLanes(length, rand) {
-    const lanes = Array.from({ length }, (_, i) => i);
-    for (let i = length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
-    }
-    return lanes;
-  }
-
-  function hasExit(board, x, y, dir) {
-    if (!board.gates) return true;
-    return board.gates[dir].includes(DIRS[dir][0] ? y : x);
-  }
-
-  function gatedNest(level, rand) {
-    const { cols, rows } = size(level);
-    const gates = { up: [], down: [], left: [], right: [] };
-    const mx = Math.floor(cols / 2), my = Math.floor(rows / 2);
-    // At least one open lane crosses the parent's cell.
-    const rowOrder = [my, ...shuffledLanes(rows, rand).filter(y => y !== my)];
-    const colOrder = shuffledLanes(cols, rand);
-    const fraction = 0.42 + 0.36 / (1 + level / 9);
-    for (const y of rowOrder.slice(0, Math.ceil(rows * fraction))) {
-      gates[rand() < 0.5 ? 'left' : 'right'].push(y);
-    }
-    for (const x of colOrder.slice(0, Math.ceil(cols * fraction))) {
-      gates[rand() < 0.5 ? 'up' : 'down'].push(x);
-    }
-    const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
-    const board = { level, cols, rows, grid, gates };
-    const cells = [];
-    const occupied = new Set([my * cols + mx]);
-    const density = Math.min(0.98, 0.59 + 0.018 * level);
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const routes = DIR_NAMES.filter(dir => hasExit(board, x, y, dir));
-      if (x === mx && y === my) {
-        grid[y][x] = { mascot: true, dir: routes[0] };
-      } else if (routes.length && rand() < density) {
-        const id = y * cols + x;
-        occupied.add(id);
-        cells.push({ x, y, id, routes: routes.map(dir => ({
-          dir, lane: path(cols, rows, x, y, dir).map(([cx, cy]) => cy * cols + cx)
-        })) });
+  function walk(n, length, rand) {
+    // Keep the best walk if random routes end in a cul-de-sac.
+    let longest = [];
+    for (let attempt=0; attempt<50; attempt++) {
+      let path = [Math.floor(rand()*n)*n], prev = -1;
+      while (path.length < length) {
+        const last = path[path.length-1];
+        const options = [0,1,2,3].filter(dir => {
+          const id = neighbour(last,dir,n);
+          return id >= 0 && !path.includes(id);
+        });
+        if (!options.length) break;
+        const bends = options.filter(dir => dir !== prev);
+        const pool = bends.length && rand()<.6 ? bends : options;
+        prev = pool[Math.floor(rand()*pool.length)];
+        path.push(neighbour(last,prev,n));
       }
+      if (path.length >= length) return path;
+      if (path.length > longest.length) longest = path;
     }
-
-    // Peel ducks off towards real gates. Prefer exits that depend on earlier moves.
-    // Only moves in this solution get copied onto the board.
-    const depths = new Uint16Array(rows * cols);
-    let longestChain = 0, placed = 0, freeAtStart = 0;
-    while (cells.length) {
-      let best = null, bestScore = -1;
-      for (let i = 0; i < cells.length; i++) {
-        for (const route of cells[i].routes) {
-          if (route.lane.some(id => occupied.has(id))) continue;
-          let depth = 0;
-          for (const id of route.lane) depth = Math.max(depth, depths[id]);
-          const score = rand() * (2 + 30 / (level + 1)) + depth + route.lane.length * 0.1;
-          if (score > bestScore) { bestScore = score; best = { i, dir: route.dir, depth }; }
-        }
-      }
-      if (!best) break;
-      const cell = cells.splice(best.i, 1)[0];
-      grid[cell.y][cell.x] = { dir: best.dir };
-      depths[cell.id] = best.depth + 1;
-      occupied.delete(cell.id);
-      longestChain = Math.max(longestChain, depths[cell.id]);
-      placed++;
-      if (!best.depth) freeAtStart++;
-    }
-    return { board, score: placed + longestChain * 2 - freeAtStart };
+    return longest;
   }
-
   function generate(level) {
-    if (level <= 2) return openNest(level);
-    const rand = rng(level * 9973 + 19);
-    let best = gatedNest(level, rand);
-    const variants = Math.min(8, 2 + Math.floor(level / 7));
-    for (let n = 1; n < variants; n++) {
-      const candidate = gatedNest(level, rand);
-      if (candidate.score > best.score) best = candidate;
+    const rand = random((level * 7919) ^ 0xadee);
+    const dual = level >= 6 && level % 2 === 0;
+    const n = level === 1 ? 4 : level < 6 ? 5 : level < 14 ? 6 : 7;
+    let routes;
+    if (level === 1) routes = [[8,9,5,6,2,3]];
+    else if (!dual) routes = [walk(n, Math.min(n*n-4, 6+Math.floor(level/2)),rand)];
+    else {
+      // Orthogonal tracks share a four-way crossing. Corners vary on both banks.
+      const c = 2+Math.floor(rand()*(n-4)), r = 2+Math.floor(rand()*(n-4));
+      const id = (x,y) => x+y*n;
+      const horizontal=[id(0,r-1),id(1,r-1),id(1,r)];
+      for(let x=2;x<n-1;x++) horizontal.push(id(x,r));
+      horizontal.push(id(n-2,r+1),id(n-1,r+1));
+      const vertical=[id(c+1,0),id(c+1,1),id(c,1)];
+      for(let y=2;y<n-1;y++) vertical.push(id(c,y));
+      vertical.push(id(c-1,n-2),id(c-1,n-1));
+      // At the outer bends keep one tile between the two paths.
+      if (horizontal.some(a=>a!==id(c,r) && vertical.includes(a))) {
+        horizontal.splice(0,horizontal.length,...Array.from({length:n},(_,x)=>id(x,r)));
+      }
+      routes=[horizontal,vertical];
+      if(rand()<.5) routes[0].reverse();
+      if(rand()<.5) routes[1].reverse();
+      const turns=Math.floor(rand()*4);
+      routes=routes.map(path=>path.map(pos=>{
+        let x=pos%n,y=Math.floor(pos/n);
+        for(let i=0;i<turns;i++) [x,y]=[n-1-y,x];
+        return id(x,y);
+      }));
     }
-    return best.board;
-  }
-
-  // Returns null if the duck can walk out, or the first cell that blocks it.
-  function blocker(board, x, y) {
-    const duck = board.grid[y][x];
-    for (const [cx, cy] of path(board.cols, board.rows, x, y, duck.dir)) if (board.grid[cy][cx]) return [cx, cy];
-    if (!hasExit(board, x, y, duck.dir)) {
-      const [dx, dy] = DIRS[duck.dir];
-      return [dx ? (dx > 0 ? board.cols : -1) : x, dy ? (dy > 0 ? board.rows : -1) : y];
+    const tiles = Array(n*n).fill(null);
+    routes.forEach((path,color) => path.forEach((id,i) => {
+      if (tiles[id]) {tiles[id]={kind:'cross'};return;}
+      if (!i) {tiles[id]={kind:'start',color,dir:direction(id,path[1],n)};return;}
+      if (i===path.length-1) {tiles[id]={kind:'nest',color};return;}
+      const a=direction(id,path[i-1],n), b=direction(id,path[i+1],n);
+      const line=opposite(a)===b, period=line?2:4;
+      const solved=line ? a%2 : ((a+1)%4===b ? a : b);
+      tiles[id]={kind:line?'line':'bend',period,solved,initial:solved};
+    }));
+    const bridges=tiles.filter(t=>t&&t.period);
+    for(let i=bridges.length-1;i>0;i--){
+      const j=Math.floor(rand()*(i+1)); [bridges[i],bridges[j]]=[bridges[j],bridges[i]];
     }
-    return null;
-  }
-
-  function ducklingsLeft(board) {
-    let n = 0;
-    for (const row of board.grid) for (const d of row) if (d && !d.mascot) n++;
-    return n;
-  }
-
-  function freeDuck(board) {
-    for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) {
-      const d = board.grid[y][x];
-      if (d && !d.mascot && !blocker(board, x, y)) return [x, y];
+    const scrambled=Math.min(bridges.length,level===1?2:level+1);
+    bridges.slice(0,scrambled).forEach(t=>{
+      t.initial=(t.solved+t.period-1-Math.floor(rand()*(level===1?1:t.period-1)))%t.period;
+    });
+    const board={n,tiles,routes};
+    const initial=tiles.map(t=>t?.initial||0);
+    if(routes.every((_,i)=>trace(board,initial,i).ok)){
+      const first=routes[0][1], tile=tiles[first], incoming=direction(first,routes[0][0],n);
+      do {tile.initial=(tile.initial+1)%tile.period;}
+      while(tile.initial===incoming || (tile.initial+(tile.kind==='line'?2:1))%4===incoming);
     }
-    for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) if (board.grid[y][x]) return [x, y];
-    return null;
+    return board;
   }
-
-  function stars(bumps) { return bumps === 0 ? 3 : bumps <= 2 ? 2 : 1; }
-
-  window.DuckRules = { DIRS, hasExit, path, generate, blocker, ducklingsLeft, freeDuck, stars };
+  function trace(board, turns, color) {
+    const start=board.routes[color][0], path=[start], visited=new Set();
+    let id=start, dir=board.tiles[start].dir;
+    while (!visited.has(id*4+dir)) {
+      visited.add(id*4+dir);
+      const next=neighbour(id,dir,board.n), tile=board.tiles[next];
+      if (!tile) break;
+      if (tile.kind==='nest') return {path:[...path,next],ok:tile.color===color,stop:next};
+      if (tile.kind==='start') break;
+      if (tile.kind!=='cross') {
+        const a=turns[next]%tile.period,b=(a+(tile.kind==='line'?2:1))%4, enter=opposite(dir);
+        if (enter!==a && enter!==b) return {path,ok:false,stop:next};
+        dir=enter===a?b:a;
+      }
+      path.push(next); id=next;
+    }
+    return {path,ok:false,stop:id};
+  }
+  // Compare against the clockwise turns needed to build the successful routes actually used.
+  function report(board,turns,rotations,misses,hints,trips) {
+    const used=new Set(trips.flatMap(t=>t.path));
+    let necessary=0;
+    for (const id of used) {
+      const t=board.tiles[id];
+      if (t.period) necessary+=(turns[id]-t.initial+t.period)%t.period;
+    }
+    const extra=Math.max(0,rotations-necessary);
+    return {score:Math.max(0,100-Math.min(40,misses*10)-Math.min(30,extra*3)-Math.min(30,hints*10)),extra};
+  }
+  window.BridgeRules={generate,trace,report,direction};
 })();
