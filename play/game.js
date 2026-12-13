@@ -5,6 +5,10 @@
   const KEY = 'potduck.v1';
   const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 
+  const duckSprites = new Image();
+  duckSprites.src = 'ducks.webp';
+  const spriteSize = 256;
+
   let save = { level: 1, sound: true, stars: {} };
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
@@ -35,6 +39,10 @@
   // ---------- level flow ----------
   function start(level) {
     board = R.generate(level);
+    const now = performance.now() / 1000;
+    for (const row of board.grid) for (const duck of row) {
+      if (duck) duck.nextGlance = now + 1 + Math.random() * 7;
+    }
     bumps = 0; leaving = []; effects = []; hint = null; done = false;
     $('level').textContent = level;
     $('tip').style.opacity = level <= 2 ? 1 : 0;
@@ -203,11 +211,31 @@
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
   }
-  function duckShape(duck, cx, cy, s, time, glow) {
+  // The body keeps its heading across all three poses. Only idle ducks raise their head.
+  function glancePose(duck, time) {
+    const elapsed = time - duck.nextGlance;
+    if (elapsed < 0) return 0;
+    if (elapsed < 0.15) return 1;
+    if (elapsed < 0.82) return 2;
+    if (elapsed < 0.98) return 1;
+    duck.nextGlance = time + 4 + Math.random() * 6;
+    return 0;
+  }
+
+  function duckShape(duck, cx, cy, s, time, glow, pose = 0) {
     const m = duck.mascot, k = m ? 1.18 : 1;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ANGLE[duck.dir] + Math.sin(time * 9 + cx) * 0.05); ctx.scale(k, k);
     if (glow) ellipse(0, 0, s * 0.48, s * 0.42, 'rgba(255,255,160,' + glow + ')');
     ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
+    if (duckSprites.naturalWidth && duckSprites.complete) {
+      // The atlas faces down. Align its bill with the puzzle's movement vector.
+      ctx.rotate(-Math.PI / 2);
+      const size = s * 0.86;
+      ctx.drawImage(duckSprites, pose * spriteSize, m ? spriteSize : 0, spriteSize, spriteSize,
+        -size / 2, -size / 2, size, size);
+      ctx.restore();
+      return;
+    }
     const body = m ? '#ffffff' : '#ffd93b', edge = m ? '#b9c3c9' : '#e0a400', wing = m ? '#e7edf0' : '#ffc61a';
     ctx.beginPath(); ctx.moveTo(-s * 0.46, 0); ctx.lineTo(-s * 0.3, -s * 0.1); ctx.lineTo(-s * 0.3, s * 0.1); ctx.closePath(); ctx.fillStyle = edge; ctx.fill();
     ellipse(-s * 0.08, 0, s * 0.32, s * 0.27, body, edge, 2);
@@ -242,9 +270,11 @@
     }
     for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) {
       const d = board.grid[y][x]; if (!d) continue;
-      const o = offset[x + ',' + y] || [0, 0];
+      const positionKey = x + ',' + y;
+      const pose = offset[positionKey] ? 0 : glancePose(d, time);
+      const o = offset[positionKey] || [0, 0];
       const glow = hint && hint.x === x && hint.y === y ? 0.5 + 0.4 * Math.sin(hint.t * 8) : 0;
-      duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, glow);
+      duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, glow, pose);
     }
     for (const l of leaving) {
       const [dx, dy] = R.DIRS[l.duck.dir];

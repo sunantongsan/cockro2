@@ -6,7 +6,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "play"
 # The installed Android shell requires these four entry files in every patch.
-paths = ["index.html", "game.css", "game.js", "defense.js"]
+paths = ["index.html", "game.css", "game.js", "defense.js", "ducks.webp"]
 files = []
 for path in paths:
     data = (root / path).read_bytes()
