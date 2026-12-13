@@ -13,8 +13,10 @@
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
-  let board, bumps, leaving, effects, hint, done, cell, ox, oy, W, H, tut = null;
+  let board, bumps, leaving, effects, done, cell, ox, oy, W, H, tut = null;
 
+  const idleWait = 8, wiggleDuration = 0.72;
+  let idleSeconds = 0, wigglingDuck = null;
   let hearts = 3, rewardRequest = 0, pendingReward = 0;
 
   // ---------- sound (synthesised, no files) ----------
@@ -59,7 +61,7 @@
       }
       hearts = prior.hearts; bumps = prior.bumps;
     }
-    leaving = []; effects = []; hint = null; done = false;
+    leaving = []; effects = []; resetIdle(); done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
     $('tip').textContent = board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
@@ -154,7 +156,7 @@
     if (done || x < 0 || y < 0 || x >= board.cols || y >= board.rows) return;
     const duck = board.grid[y][x];
     if (!duck) return;
-    hint = null;
+    resetIdle();
     if (window.PotDuckTouch) window.PotDuckTouch.tap();
     else if (navigator.vibrate) navigator.vibrate(24);
     effects.push({ kind: 'ripple', x, y, t: 0 });
@@ -220,17 +222,14 @@
   $('rules').onclick = () => {
     dialog('วิธีพาเป็ดออกจากคอก', null,
       'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
-      'ชี้ทางให้ดู', showHint);
+      'กลับไปเล่น', null);
     $('dlgSound').hidden = true;
   };
   $('menu').onclick = menu;
   $('restart').onclick = () => start(board.level);
-  function showHint() {
-    if (done || !hearts || tut) return;
-    const free = R.freeDuck(board);
-    if (free) hint = { x: free[0], y: free[1], t: 0 };
-  }
-  $('hint').onclick = showHint;
+  document.addEventListener('pointerdown', resetIdle, true);
+  document.addEventListener('visibilitychange', resetIdle);
+  window.addEventListener('gamebackground', resetIdle);
   window.addEventListener('gamebackground', store);
   document.addEventListener('pointerdown', e => { if ($('overlay').hidden && tut && tut.step !== 1 && e.target !== canvas) tutorialNext(); });
 
@@ -269,10 +268,15 @@
     return 0;
   }
 
-  function duckShape(duck, cx, cy, s, time, glow, pose = 0) {
+  function duckShape(duck, cx, cy, s, time, pose = 0) {
     const m = duck.mascot, k = m ? 1.18 : 1;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ANGLE[duck.dir] + Math.sin(time * 9 + cx) * 0.05); ctx.scale(k, k);
-    if (glow) ellipse(0, 0, s * 0.48, s * 0.42, 'rgba(255,255,160,' + glow + ')');
+    if (duck === wigglingDuck) {
+      const p = (idleSeconds - idleWait) / wiggleDuration;
+      const sway = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI);
+      ctx.rotate(sway * .23);
+      ctx.scale(1 + sway * .065, 1 - sway * .065);
+    }
     ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
     if (duckSprites.naturalWidth && duckSprites.complete) {
       // The atlas faces down. Align its bill with the puzzle's movement vector.
@@ -338,27 +342,28 @@
     }
   }
 
-  function drawExitHint() {
-    const {x, y} = hint, duck = board.grid[y][x];
-    if (!duck) return;
-    const cellsToEdge = {left:x, right:board.cols-1-x, up:y, down:board.rows-1-y};
-    const distance = (cellsToEdge[duck.dir] + .64) * cell;
-    ctx.save();
-    ctx.translate(ox + (x + .5) * cell, oy + (y + .5) * cell);
-    ctx.rotate(ANGLE[duck.dir]);
-    ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2,cell * .045);
-    ctx.strokeStyle = '#fff5a5'; ctx.setLineDash([cell * .09, cell * .09]);
-    ctx.beginPath(); ctx.moveTo(cell * .3, 0); ctx.lineTo(distance, 0); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(distance-cell*.16,-cell*.12); ctx.lineTo(distance,0);
-    ctx.lineTo(distance-cell*.16,cell*.12); ctx.stroke();
-    ctx.restore();
+  function resetIdle() {
+    idleSeconds = 0;
+    wigglingDuck = null;
+  }
+
+  function updateIdle(dt) {
+    if (tut || done || !hearts || document.hidden || !$('overlay').hidden || !$('ad').hidden) {
+      resetIdle();
+      return;
+    }
+    idleSeconds += dt;
+    if (idleSeconds < idleWait) return;
+    if (idleSeconds >= idleWait + wiggleDuration) { resetIdle(); return; }
+    if (!wigglingDuck) {
+      const free = R.freeDuck(board);
+      if (free) wigglingDuck = board.grid[free[1]][free[0]];
+    }
   }
 
   function draw(time) {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(pondLayer, 0, 0, W, H);
-    if (hint) drawExitHint();
     for (const e of effects) if (e.kind === 'ripple') {
       const p = e.t / 0.4;
       const x = ox + (e.x + .5) * cell, y = oy + (e.y + .5) * cell;
@@ -381,8 +386,7 @@
       const positionKey = x + ',' + y;
       const pose = offset[positionKey] ? 0 : glancePose(d, time);
       const o = offset[positionKey] || [0, 0];
-      const glow = hint && hint.x === x && hint.y === y ? 0.5 + 0.4 * Math.sin(hint.t * 8) : 0;
-      duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, glow, pose);
+      duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, pose);
     }
     for (const l of leaving) {
       const [dx, dy] = R.DIRS[l.duck.dir];
@@ -391,7 +395,7 @@
       ctx.save(); ctx.translate(x - dx * cell * .07 * squeeze, y - dy * cell * .07 * squeeze);
       ctx.rotate(Math.sin(p * Math.PI * 5) * squeeze * .22);
       ctx.scale(1 + squeeze * (dy ? .13 : -.12), 1 + squeeze * (dx ? .13 : -.12));
-      duckShape(l.duck, 0, 0, cell, time * 2, 0, squeeze > .5 ? 1 : 0);
+      duckShape(l.duck, 0, 0, cell, time * 2, squeeze > .5 ? 1 : 0);
       ctx.restore();
     }
     for (const e of effects) if (e.kind === 'say') {
@@ -443,7 +447,7 @@
     }
     leaving = leaving.filter(l => l.d < far);
     effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' ? 1 : 0.4));
-    if (hint && (hint.t += dt) > 2.5) hint = null;
+    updateIdle(dt);
     draw(now / 1000);
     requestAnimationFrame(frame);
   }
