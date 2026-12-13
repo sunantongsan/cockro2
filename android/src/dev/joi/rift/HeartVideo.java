@@ -9,7 +9,6 @@ import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 
 public final class HeartVideo {
-    private static final String TEST_UNIT = "ca-app-pub-3940256099942544/5224354917";
     private final GameActivity activity;
     private RewardedAd ready;
     private long loadedAt;
@@ -18,9 +17,9 @@ public final class HeartVideo {
     HeartVideo(GameActivity activity) { this.activity = activity; }
 
     void preload() {
-        if (loading || ready != null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (!activity.adsAllowed() || loading || ready != null || activity.isFinishing() || activity.isDestroyed()) return;
         loading = true;
-        RewardedAd.load(activity, TEST_UNIT, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+        RewardedAd.load(activity, activity.getString(dev.joi.rift.test.R.string.rewarded_id), new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
             @Override public void onAdLoaded(RewardedAd ad) {
                 loading = false; ready = ad; loadedAt = SystemClock.elapsedRealtime();
             }
@@ -31,7 +30,7 @@ public final class HeartVideo {
     void show(int request) {
         if (activity.isDestroyed() || activity.isFinishing()) return;
         RewardedAd ad = ready; ready = null;
-        if (ad == null || SystemClock.elapsedRealtime() - loadedAt >= 3600000L) {
+        if (!activity.adsAllowed() || ad == null || SystemClock.elapsedRealtime() - loadedAt >= 3600000L) {
             activity.finishHeartVideo(request, 0); preload(); return;
         }
         class Session extends FullScreenContentCallback {

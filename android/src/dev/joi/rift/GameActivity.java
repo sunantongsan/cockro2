@@ -3,6 +3,9 @@ package dev.joi.rift;
 import android.app.Activity;
 import android.os.Bundle;
 import com.google.android.gms.ads.MobileAds;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -22,7 +25,9 @@ public final class GameActivity extends Activity {
     private PatchStore patches;
     private WebView game;
     private FrameLayout root, welcome;
-    private Button enter;
+    private Button enter, privacy;
+    private ConsentInformation consent;
+    private boolean adsStarted;
     private TestLevelAds levelAds;
     private TextView status,version;
     private ProgressBar bar;
@@ -64,10 +69,17 @@ public final class GameActivity extends Activity {
         LinearLayout.LayoutParams buttonSize=new LinearLayout.LayoutParams(
                 Math.min(dp(260),getResources().getDisplayMetrics().widthPixels*72/100),dp(54));
         buttonSize.gravity=Gravity.CENTER_HORIZONTAL;panel.addView(enter,buttonSize);
+        privacy=new Button(this);
+        privacy.setText("ตัวเลือกความเป็นส่วนตัว");privacy.setVisibility(View.GONE);
+        privacy.setOnClickListener(v->UserMessagingPlatform.showPrivacyOptionsForm(this, error->updateAdAccess()));
+        panel.addView(privacy);
         welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         root.addView(welcome);setContentView(root);
         levelAds = new TestLevelAds(this);
-        MobileAds.initialize(this, result -> runOnUiThread(() -> { levelAds.preload(); levelAds.hearts.preload(); }));
+        consent=UserMessagingPlatform.getConsentInformation(this);
+        consent.requestConsentInfoUpdate(this,new ConsentRequestParameters.Builder().build(),
+                ()->UserMessagingPlatform.loadAndShowConsentFormIfRequired(this,error->updateAdAccess()),
+                error->updateAdAccess());
         worker.execute(()->{
             String message;
             try{
@@ -86,6 +98,17 @@ public final class GameActivity extends Activity {
             final String ready=message;
             runOnUiThread(()->{if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(100);status.setText(ready);openGame();});
         });
+    }
+    boolean adsAllowed(){
+        return adsStarted && consent.canRequestAds() && !isFinishing() && !isDestroyed();
+    }
+    private void updateAdAccess(){
+        if(isFinishing() || isDestroyed())return;
+        privacy.setVisibility(consent.getPrivacyOptionsRequirementStatus()==ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                ? View.VISIBLE : View.GONE);
+        if(adsStarted || !consent.canRequestAds())return;
+        adsStarted=true;
+        MobileAds.initialize(this,result->runOnUiThread(()->{levelAds.preload();levelAds.hearts.preload();}));
     }
     private void openGame(){
         game=new WebView(this);WebSettings settings=game.getSettings();

@@ -10,7 +10,6 @@ import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 
 public final class TestLevelAds {
-    private static final String TEST_UNIT = "ca-app-pub-3940256099942544/1033173712";
     private final GameActivity activity;
     final HeartVideo hearts;
     private InterstitialAd ready;
@@ -20,9 +19,9 @@ public final class TestLevelAds {
     TestLevelAds(GameActivity activity) { this.activity = activity; hearts = new HeartVideo(activity); }
 
     void preload() {
-        if (loading || ready != null || activity.isDestroyed() || activity.isFinishing()) return;
+        if (!activity.adsAllowed() || loading || ready != null || activity.isDestroyed() || activity.isFinishing()) return;
         loading = true;
-        InterstitialAd.load(activity, TEST_UNIT, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
+        InterstitialAd.load(activity, activity.getString(dev.joi.rift.test.R.string.interstitial_id), new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
             @Override public void onAdLoaded(InterstitialAd ad) {
                 loading = false;
                 if (!activity.isDestroyed()) {
@@ -43,7 +42,7 @@ public final class TestLevelAds {
             if (showing || activity.isDestroyed() || activity.isFinishing()) return;
             InterstitialAd ad = ready;
             ready = null;
-            if (ad == null || SystemClock.elapsedRealtime() - loadedAt >= 3600000L) {
+            if (!activity.adsAllowed() || ad == null || SystemClock.elapsedRealtime() - loadedAt >= 3600000L) {
                 activity.finishLevelAd();
                 preload();
                 return;
