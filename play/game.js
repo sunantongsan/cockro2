@@ -272,9 +272,21 @@
   }
   function hud() {
     $('left').textContent = R.ducklingsLeft(board);
-    $('hearts').textContent = '♥'.repeat(hearts) + '♡'.repeat(3 - hearts);
-    $('hearts').setAttribute('aria-label', 'หัวใจ ' + hearts + ' จาก 3');
-    $('starsNow').textContent = '★'.repeat(R.stars(bumps)) + '☆'.repeat(3 - R.stars(bumps));
+    setMeter($('hearts'), hearts, 'หัวใจ', '♥');
+    setMeter($('starsNow'), R.stars(bumps), 'ดาว', '★');
+  }
+
+  function setMeter(meter, value, name, glyph) {
+    meter.setAttribute('aria-label', name + ' ' + value + ' จาก 3');
+    if (!meter.childElementCount) {
+      for (let i = 0; i < 3; i++) {
+        const icon = document.createElement('span');
+        icon.textContent = glyph;
+        icon.setAttribute('aria-hidden', 'true');
+        meter.appendChild(icon);
+      }
+    }
+    Array.from(meter.children).forEach((icon, i) => icon.classList.toggle('empty', i >= value));
   }
 
   function checkpoint() {
@@ -558,12 +570,28 @@
     const c = pondLayer.getContext('2d');
     c.setTransform(dpr * cell, 0, 0, dpr * cell, dpr * ox, dpr * oy);
     const { cols, rows } = board;
-    c.fillStyle = 'rgba(15,59,64,.24)';
-    c.fillRect(0, 0, cols, rows);
-    c.strokeStyle = 'rgba(222,255,237,.23)'; c.lineWidth = .016; c.beginPath();
-    for (let x = 0; x <= cols; x++) { c.moveTo(x,0); c.lineTo(x,rows); }
-    for (let y = 0; y <= rows; y++) { c.moveTo(0,y); c.lineTo(cols,y); }
-    c.stroke();
+    // Paint one reusable water tile into the cached board layer at layout time.
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = Math.max(1, Math.ceil(cell * dpr));
+    const ink = tile.getContext('2d');
+    ink.scale(tile.width, tile.height);
+    const surface = ink.createLinearGradient(0, 0, 1, 1);
+    surface.addColorStop(0, 'rgba(212,255,238,.35)');
+    surface.addColorStop(.14, 'rgba(65,185,178,.22)');
+    surface.addColorStop(1, 'rgba(6,96,111,.28)');
+    ink.fillStyle = surface;
+    ink.strokeStyle = 'rgba(193,250,224,.58)';
+    ink.lineWidth = .018;
+    ink.beginPath();
+    ink.moveTo(.15, .025); ink.lineTo(.85, .025);
+    ink.quadraticCurveTo(.975, .025, .975, .15); ink.lineTo(.975, .85);
+    ink.quadraticCurveTo(.975, .975, .85, .975); ink.lineTo(.15, .975);
+    ink.quadraticCurveTo(.025, .975, .025, .85); ink.lineTo(.025, .15);
+    ink.quadraticCurveTo(.025, .025, .15, .025);
+    ink.fill(); ink.stroke();
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) c.drawImage(tile, x, y, 1, 1);
+    }
     if (!board.gates) return;
     // Draw the rim once per layout, with gaps exactly one lane wide.
     for (const [dir, [dx, dy]] of Object.entries(R.DIRS)) {
