@@ -27,7 +27,7 @@
     try {
       if (!audio) {
         audio = new (window.AudioContext || window.webkitAudioContext)();
-        for (const name of ['base-complete','quack1','splash','pond-music']) {
+        for (const name of ['base-complete','pond-music']) {
           clips[name] = fetch(name + '.ogg').then(response => {
             if (!response.ok) throw Error('audio unavailable');
             return response.arrayBuffer();
@@ -71,14 +71,14 @@
   window.addEventListener('focus', foregroundMusic);
   document.addEventListener('visibilitychange', () => document.hidden ? syncMusic() : foregroundMusic());
   document.addEventListener('pointerdown', () => { if (backgrounded) foregroundMusic(); }, true);
-  let lastQuack = -Infinity;
-  function tapTone() {
+  function tapTone(peakGain = .12) {
     prepareSound();
     if (!audio || !save.sound || document.hidden) return;
     const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(880,t); o.frequency.exponentialRampToValueAtTime(660,t+.05);
-    g.gain.setValueAtTime(.001,t); g.gain.exponentialRampToValueAtTime(.12,t+.004);
+    g.gain.setValueAtTime(.001,t); g.gain.exponentialRampToValueAtTime(peakGain,t+.004);
     g.gain.exponentialRampToValueAtTime(.001,t+.055);
+    o.onended = () => { o.disconnect(); g.disconnect(); };
     o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+.06);
   }
   async function sample(name, volume, rate, delay = 0, token = null) {
@@ -86,10 +86,6 @@
     prepareSound();
     const buffer = await clips[name];
     if (!audio || !buffer || !save.sound || document.hidden || (token !== null && token !== celebrationId)) return;
-    if (name === 'quack1') {
-      if (audio.currentTime-lastQuack < .22) return;
-      lastQuack = audio.currentTime;
-    }
     const source = audio.createBufferSource(), gain = audio.createGain();
     source.buffer = buffer; source.playbackRate.value = rate; gain.gain.value = volume;
     source.connect(gain); gain.connect(audio.destination);
@@ -332,18 +328,18 @@
     if (done || x < 0 || y < 0 || x >= board.cols || y >= board.rows) return;
     const duck = board.grid[y][x];
     if (!duck) return;
-    resetIdle(); tapTone();
+    resetIdle(); tapTone(.025);
     if (window.PotDuckTouch) window.PotDuckTouch.tap();
     else if (navigator.vibrate) navigator.vibrate(24);
     effects.push({ kind: 'ripple', x, y, t: 0 });
     if (duck.mascot && R.ducklingsLeft(board) > 0) {
-      sample('quack1', .45, .86); say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
+      say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
       loseHeart(); return;
     }
     const block = R.blocker(board, x, y);
     if (block) {
       const atGate = block[0] < 0 || block[0] >= board.cols || block[1] < 0 || block[1] >= board.rows;
-      sample('quack1', .58, 1.12); say(x, y, atGate ? 'ประตูยังล็อก' : 'ก้าบ!');
+      say(x, y, atGate ? 'ประตูยังล็อก' : 'ก้าบ!');
       effects.push({ kind: 'bump', x, y, t: 0 }, { kind: 'shake', x: block[0], y: block[1], t: 0 });
       loseHeart(); return;
     }
@@ -357,8 +353,7 @@
       if (board.locks.every(gate => !board.grid[gate.y][gate.x])) $('tip').style.opacity = 0;
     }
     leaving.push({ duck, x, y, d: 0, age: 0 });
-    sample('quack1', duck.mascot ? .58 : .47, duck.mascot ? .90 : 1.06);
-    sample('splash', .27, 1.22, windup); hud();
+    hud();
     if (tut) tutorialNext();
     if (duck.mascot) done = true; else checkpoint();
   }
@@ -408,7 +403,7 @@
   }
   $('credits').onclick = () => {
     dialog('เครดิตเสียง', null,
-      'Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเพลงระหว่างเล่น · Funny Funny Music — MFCC\nเสียงเป็ด · Quack 2 — STU9\nเสียงน้ำ · sfx-kit — Wyzowl (CC0)',
+      'Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเพลงระหว่างเล่น · Funny Funny Music — MFCC',
       'กลับ', menu);
     $('dlgSound').hidden = true;
   };
