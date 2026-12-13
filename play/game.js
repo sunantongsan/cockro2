@@ -15,30 +15,77 @@
 
   let board, bumps, leaving, effects, done, cell, ox, oy, W, H, tut = null;
 
-  const idleWait = 8, wiggleDuration = 0.72;
+  const idleWait = 8, wiggleDuration = 1.32;
   let idleSeconds = 0, wigglingDuck = null;
   let hearts = 3, rewardRequest = 0, pendingReward = 0;
 
-  // ---------- sound (synthesised, no files) ----------
-  let audio;
-  function tone(freq, end, dur, type, vol, delay) {
+  // Bundle the clips with the patch so the same sounds work offline.
+  let audio, fanfare, celebrationId = 0;
+  const clips = {};
+  function prepareSound() {
     if (!save.sound) return;
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const t = audio.currentTime + (delay || 0);
-      const o = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter();
-      o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(end, t + dur);
-      f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 1.2;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f); f.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + 0.05);
+      if (!audio) {
+        audio = new (window.AudioContext || window.webkitAudioContext)();
+        for (const name of ['base-complete','quack1','splash']) {
+          clips[name] = fetch(name + '.ogg').then(response => {
+            if (!response.ok) throw Error('audio unavailable');
+            return response.arrayBuffer();
+          }).then(bytes => audio.decodeAudioData(bytes)).catch(() => null);
+        }
+      }
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
     } catch (e) {}
   }
-  const sfx = {
-    out: () => tone(900, 1400, 0.09, 'triangle', 0.25),
-    quack: () => { tone(620, 380, 0.13, 'sawtooth', 0.35); tone(560, 340, 0.12, 'sawtooth', 0.3, 0.16); },
-    wait: () => tone(500, 420, 0.15, 'sawtooth', 0.25),
-    win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.3, i * 0.12)),
-  };
+  document.addEventListener('pointerdown', prepareSound, true);
+  function tapTone() {
+    prepareSound();
+    if (!audio || !save.sound || document.hidden) return;
+    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(880,t); o.frequency.exponentialRampToValueAtTime(660,t+.05);
+    g.gain.setValueAtTime(.001,t); g.gain.exponentialRampToValueAtTime(.12,t+.004);
+    g.gain.exponentialRampToValueAtTime(.001,t+.055);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+.06);
+  }
+  async function sample(name, volume, rate, delay = 0, token = null) {
+    if (!save.sound) return;
+    prepareSound();
+    const buffer = await clips[name];
+    if (!audio || !buffer || !save.sound || document.hidden || (token !== null && token !== celebrationId)) return;
+    const source = audio.createBufferSource(), gain = audio.createGain();
+    source.buffer = buffer; source.playbackRate.value = rate; gain.gain.value = volume;
+    source.connect(gain); gain.connect(audio.destination);
+    source.onended = () => { source.disconnect(); gain.disconnect(); if (source === fanfare) fanfare = null; };
+    source.start(audio.currentTime + delay);
+    if (token !== null) fanfare = source;
+  }
+  function stopCelebration() {
+    celebrationId++;
+    if (fanfare) { fanfare.stop(); fanfare = null; }
+    $('celebration').replaceChildren();
+  }
+  function celebrate() {
+    stopCelebration();
+    sample('base-complete', .75, 1, 0, celebrationId);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const colors = ['#ffd477','#fff3c7','#85dec6','#ffa49b','#95caff'];
+    const burst = document.createDocumentFragment();
+    for (let i=0; i<52; i++) {
+      const spark = document.createElement('i');
+      const group = i % 4, side = group % 2 ? 1 : -1;
+      const angle = (.16 + Math.random() * .97) * Math.PI;
+      spark.className = i % 4 === 0 ? 'starSpark' : 'ribbon';
+      spark.style.left = (side < 0 ? 15 : 85) + '%';
+      spark.style.top = (group < 2 ? 48 : 29) + '%';
+      spark.style.setProperty('--dx', -side * Math.cos(angle-.9) * (16+Math.random()*29) + 'vw');
+      spark.style.setProperty('--dy', -(10 + Math.sin(angle) * 22) + 'vh');
+      spark.style.setProperty('--spin', (side*(140+Math.random()*290))+'deg');
+      spark.style.setProperty('--color', colors[i%colors.length]);
+      spark.style.animationDelay = ((group < 2 ? 0 : .65) + Math.random()*.16)+'s';
+      burst.append(spark);
+    }
+    $('celebration').append(burst);
+  }
 
   // ---------- level flow ----------
   const pondLayer = document.createElement('canvas');
@@ -46,6 +93,7 @@
   const windup = 0.24;
 
   function start(level, resume = false) {
+    stopCelebration();
     board = R.generate(level);
     const now = performance.now() / 1000;
     for (const row of board.grid) for (const duck of row) {
@@ -156,23 +204,23 @@
     if (done || x < 0 || y < 0 || x >= board.cols || y >= board.rows) return;
     const duck = board.grid[y][x];
     if (!duck) return;
-    resetIdle();
+    resetIdle(); tapTone();
     if (window.PotDuckTouch) window.PotDuckTouch.tap();
     else if (navigator.vibrate) navigator.vibrate(24);
     effects.push({ kind: 'ripple', x, y, t: 0 });
     if (duck.mascot && R.ducklingsLeft(board) > 0) {
-      sfx.wait(); say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
+      sample('quack1', .45, .86); say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
       loseHeart(); return;
     }
     const block = R.blocker(board, x, y);
     if (block) {
-      sfx.quack(); say(x, y, 'ก้าบ!');
+      sample('quack1', .58, 1.12); say(x, y, 'ก้าบ!');
       effects.push({ kind: 'bump', x, y, t: 0 }, { kind: 'shake', x: block[0], y: block[1], t: 0 });
       loseHeart(); return;
     }
     board.grid[y][x] = null;
     leaving.push({ duck, x, y, d: 0, age: 0 });
-    sfx.out(); hud();
+    sample('splash', .37, 1.22, windup); hud();
     if (tut) tutorialNext();
     if (duck.mascot) done = true; else checkpoint();
   }
@@ -181,8 +229,9 @@
   function win() {
     const level = board.level, s = R.stars(bumps);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
-    delete save.nest; save.level = level + 1; store(); sfx.win();
+    delete save.nest; save.level = level + 1; store();
     dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level)), true);
+    celebrate();
   }
 
   function adThen(next) {
@@ -202,7 +251,7 @@
   // ---------- dialog ----------
   let onMain = null;
   function dialog(title, starCount, body, mainText, action, bowing) {
-    $('reward').hidden = true; $('rules').hidden = true;
+    $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);
     $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
@@ -212,19 +261,32 @@
     $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
     $('overlay').hidden = false;
   }
-  $('dlgMain').onclick = () => { $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); };
+  $('dlgMain').onclick = () => { stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); };
   $('dlgSound').onclick = () => { save.sound = !save.sound; store(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
   function menu() {
     const total = Object.values(save.stars).reduce((a, b) => a + b, 0);
     dialog('พักก่อน', null, 'ดาวที่สะสมได้ทั้งหมด ★ ' + total, 'เล่นต่อ', null);
-    $('rules').hidden = false;
+    $('rules').hidden = false; $('credits').hidden = false;
   }
+  $('credits').onclick = () => {
+    dialog('เครดิตเสียง', null,
+      'Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเสียงเป็ด · Oculus Audio Pack 01 — Oculus VR, LLC (CC BY 4.0 · ตัดและปรับระดับเสียงใน Nova Duck)\nเสียงน้ำ · sfx-kit — Wyzowl (CC0)',
+      'กลับ', menu);
+    $('dlgBody').append(document.createElement('br'));
+    const licence = document.createElement('small'); licence.textContent = 'creativecommons.org/licenses/by/4.0/';
+    $('dlgBody').append(licence); $('dlgSound').hidden = true;
+  };
   $('rules').onclick = () => {
     dialog('วิธีพาเป็ดออกจากคอก', null,
       'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
       'กลับไปเล่น', null);
     $('dlgSound').hidden = true;
   };
+  document.addEventListener('click', e => {
+    if (e.target.closest('button') && e.target.id !== 'dlgSound') tapTone();
+  }, true);
+  window.addEventListener('gamebackground', stopCelebration);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCelebration(); });
   $('menu').onclick = menu;
   $('restart').onclick = () => start(board.level);
   document.addEventListener('pointerdown', resetIdle, true);
@@ -270,13 +332,18 @@
 
   function duckShape(duck, cx, cy, s, time, pose = 0) {
     const m = duck.mascot, k = m ? 1.18 : 1;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ANGLE[duck.dir] + Math.sin(time * 9 + cx) * 0.05); ctx.scale(k, k);
+    ctx.save(); ctx.translate(cx, cy);
+    let twist = 0, stretch = 0;
     if (duck === wigglingDuck) {
       const p = (idleSeconds - idleWait) / wiggleDuration;
-      const sway = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI);
-      ctx.rotate(sway * .23);
-      ctx.scale(1 + sway * .065, 1 - sway * .065);
+      const envelope = Math.sin(Math.PI*p), sway = Math.sin(6*Math.PI*p)*envelope;
+      const hop = Math.abs(Math.sin(3*Math.PI*p))*envelope;
+      ctx.translate(sway*s*.11, -hop*s*.16);
+      twist = sway*.49; stretch = sway*.14;
+      pose = hop > .32 ? 2 : 1;
     }
+    ctx.rotate(ANGLE[duck.dir] + Math.sin(time * 9 + cx) * .05 + twist);
+    ctx.scale(k*(1+stretch), k*(1-stretch));
     ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
     if (duckSprites.naturalWidth && duckSprites.complete) {
       // The atlas faces down. Align its bill with the puzzle's movement vector.
