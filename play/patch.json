@@ -1,5 +1,5 @@
 {
-  "revision": 16,
+  "revision": 17,
   "minEngine": 2,
   "files": [
     {
@@ -9,13 +9,13 @@
     },
     {
       "path": "game.css",
-      "bytes": 5946,
-      "sha256": "4ce922356220a15c93cd311a9a0630a080c5e0c289eb9e3474354f6f4fd24ff9"
+      "bytes": 7241,
+      "sha256": "a7d27c2771998dac7b7ac25e2da2cd0c6c2744a3114f08328ca3cf06bbac4e3d"
     },
     {
       "path": "game.js",
-      "bytes": 26596,
-      "sha256": "4c003ecde5508c8768a5f08afd262b58e36f2007cc15c7ef237ca527952b6a52"
+      "bytes": 32410,
+      "sha256": "de06b75362c580dfef9b8c1d97b695ff2392c188c9c937315fef14942e046212"
     },
     {
       "path": "defense.js",

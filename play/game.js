@@ -63,11 +63,78 @@
     celebrationId++;
     if (fanfare) { fanfare.stop(); fanfare = null; }
     $('celebration').replaceChildren();
+    sky = skyBrush = null;
+  }
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Launch in pairs around the character, then finish with a golden crown over the pond.
+  const salutes = [
+    [.14,.34,0, '#ffda82'], [.87,.30,.26,'#86efdb'],
+    [.27,.18,1.12,'#ffaca9'], [.77,.16,1.48,'#ffdd92'],
+    [.09,.48,2.46,'#8cdce9'], [.93,.43,2.68,'#ffb395'],
+    [.50,.13,3.65,'#ffe398']
+  ];
+  let skyTime = 0, sky = null, skyBrush = null;
+  function drawSalutes(dt) {
+    if (!sky) return;
+    skyTime += dt;
+    if (skyTime > 6.2) { sky.remove(); sky = skyBrush = null; return; }
+    const w = sky.clientWidth, h = sky.clientHeight;
+    const scale = Math.min(devicePixelRatio || 1, 1.5);
+    if (sky.width !== Math.round(w*scale) || sky.height !== Math.round(h*scale)) {
+      sky.width = Math.round(w*scale); sky.height = Math.round(h*scale);
+    }
+    const c = skyBrush, unit = Math.min(w, h*.72);
+    c.setTransform(scale,0,0,scale,0,0); c.clearRect(0,0,w,h);
+    c.lineCap = 'round';
+    for (const [x,y,cue,color] of salutes) {
+      const t = skyTime-cue;
+      if (t < 0 || t > 2.45) continue;
+      const cx = x*w, cy = y*h;
+      c.strokeStyle = color;
+      if (t < .35) {
+        const lift = (1-t/.35)**2;
+        c.globalAlpha = .85; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(cx,cy+unit*.34*lift);
+        c.lineTo(cx,cy+unit*(.34*lift+.045)); c.stroke(); continue;
+      }
+      const p = (t-.35)/2.1, reach = 1-(1-p)**3;
+      const count = x === .5 ? 44 : 28;
+      const radius = unit*(x === .5 ? .235 : .16);
+      c.globalAlpha = (1-p)**.85;
+      // A warm core and paired bright trails stay legible on narrow phone screens.
+      if (p < .32) {
+        const glowSize = radius*(.12+p);
+        const core = c.createRadialGradient(cx,cy,0,cx,cy,glowSize);
+        core.addColorStop(0,'#fffbe2'); core.addColorStop(.22,color); core.addColorStop(1,'transparent');
+        c.fillStyle = core; c.fillRect(cx-glowSize,cy-glowSize,2*glowSize,2*glowSize);
+      }
+      c.lineWidth = 2.1;
+      c.beginPath();
+      for (let i=0; i<count; i++) {
+        const angle = i*2*Math.PI/count+cue;
+        const ray = radius*(i%2 ? .64 : 1);
+        const dx = Math.cos(angle)*ray, dy = Math.sin(angle)*ray;
+        const tail = Math.max(0,reach-.30*(1-p));
+        c.moveTo(cx+dx*tail,cy+dy*tail+p*p*unit*.15);
+        c.lineTo(cx+dx*reach,cy+dy*reach+p*p*unit*.15);
+      }
+      c.stroke();
+      c.fillStyle = '#fff7cb';
+      for (let i=0; i<count; i+=2) {
+        const a = i*2*Math.PI/count+cue;
+        const px = cx+Math.cos(a)*radius*reach, py = cy+Math.sin(a)*radius*reach+p*p*unit*.15;
+        const r = (1.7+Math.sin(i+p*20)*.65)*(1-p);
+        c.fillRect(px-r,py-r,2*r,2*r);
+      }
+    }
+    c.globalAlpha = 1;
   }
   function celebrate() {
     stopCelebration();
     sample('base-complete', .75, 1, 0, celebrationId);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (reducedMotion.matches) return;
+    skyTime = 0; sky = document.createElement('canvas'); skyBrush = sky.getContext('2d');
+    $('celebration').append(sky);
     const colors = ['#ffd477','#fff3c7','#85dec6','#ffa49b','#95caff'];
     const burst = document.createDocumentFragment();
     for (let i=0; i<52; i++) {
@@ -92,6 +159,26 @@
   const ponds = ['lotus', 'maple', 'lantern'];
   const windup = 0.24;
 
+  let arrival = null;
+  function beginArrival() {
+    const flock = [];
+    const middle = (board.cols-1)/2;
+    let end = 0;
+    board.grid.forEach((row,y) => row.forEach((duck,x) => {
+      if (!duck) return;
+      const landX = middle + (x-middle)*.68;
+      const landY = y + .36;
+      const delay = .52*y/board.rows + .17*((x+2*y)%3);
+      const walk = .55 + .21*Math.hypot(x-landX, y-landY);
+      end = Math.max(end, delay+.59+walk+.16);
+      flock.push({duck,x,y,landX,landY,delay,walk});
+    }));
+    return {flock,age:0,end};
+  }
+  function finishArrival() {
+    arrival = null;
+    resetIdle(); coach();
+  }
   function start(level, resume = false) {
     stopCelebration();
     board = R.generate(level);
@@ -101,8 +188,9 @@
     }
     hearts = 3; bumps = 0;
     const prior = resume && save.nest;
-    if (prior && prior.level === level && Array.isArray(prior.removed) &&
-        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3) {
+    const restoring = prior && prior.level === level && Array.isArray(prior.removed) &&
+        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3;
+    if (restoring) {
       for (const id of prior.removed) {
         const row = board.grid[Math.floor(id / board.cols)], x = id % board.cols;
         if (row && row[x] && !row[x].mascot) row[x] = null;
@@ -116,6 +204,7 @@
     $('tip').style.opacity = level <= 5 ? 1 : 0;
     tut = null;
     if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
+    arrival = !restoring && !reducedMotion.matches ? beginArrival() : null;
     hud(); layout(); coach();
     if (!resume) { delete save.nest; store(); }
   }
@@ -128,7 +217,7 @@
   };
   function coach() {
     const el = $('coach');
-    if (!tut) { el.hidden = true; return; }
+    if (arrival || !tut) { el.hidden = true; return; }
     el.innerHTML = COACH[tut.step]; el.hidden = false;
     const low = tut.y >= board.rows / 2;
     el.style.top = low ? '6px' : ''; el.style.bottom = low ? '' : '6px';
@@ -196,7 +285,8 @@
   };
 
   function tap(x, y) {
-    if (!$('overlay').hidden || !hearts) return;
+    if (!$('overlay').hidden || !$('ad').hidden || !hearts) return;
+    if (arrival) { finishArrival(); return; }
     if (tut) {
       if (tut.step !== 1) { tutorialNext(); return; }
       if (x !== tut.x || y !== tut.y) return;
@@ -330,7 +420,7 @@
     return 0;
   }
 
-  function duckShape(duck, cx, cy, s, time, pose = 0) {
+  function duckShape(duck, cx, cy, s, time, pose = 0, heading = ANGLE[duck.dir], shadow = true) {
     const m = duck.mascot, k = m ? 1.18 : 1;
     ctx.save(); ctx.translate(cx, cy);
     let twist = 0, stretch = 0;
@@ -342,9 +432,9 @@
       twist = sway*.49; stretch = sway*.14;
       pose = hop > .32 ? 2 : 1;
     }
-    ctx.rotate(ANGLE[duck.dir] + Math.sin(time * 9 + cx) * .05 + twist);
+    ctx.rotate(heading + Math.sin(time * 9 + cx) * .05 + twist);
     ctx.scale(k*(1+stretch), k*(1-stretch));
-    ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
+    if (shadow) ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
     if (duckSprites.naturalWidth && duckSprites.complete) {
       // The atlas faces down. Align its bill with the puzzle's movement vector.
       ctx.rotate(-Math.PI / 2);
@@ -369,6 +459,44 @@
     }
     ellipse(s * 0.32, -s * 0.09, s * 0.035, s * 0.035, '#222'); ellipse(s * 0.32, s * 0.09, s * 0.035, s * 0.035, '#222');
     ctx.restore();
+  }
+
+  function drawArrival(time) {
+    for (const {duck,x,y,landX,landY,delay,walk} of arrival.flock) {
+      const age = arrival.age-delay;
+      if (age < 0) continue;
+      const fall = Math.min(1,age/.41);
+      const stride = Math.max(0,Math.min(1,(age-.59)/walk));
+      const travel = stride*stride*(3-2*stride);
+      const gx = ox+(landX+.5+(x-landX)*travel)*cell;
+      const gy = oy+(landY+.5+(y-landY)*travel)*cell;
+      const landing = (age-.41)/.18;
+      const squash = landing > 0 && landing < 1 ? Math.sin(landing*Math.PI) : 0;
+      const ring = (age-.41)/.36;
+      if (ring >= 0 && ring < 1) {
+        ctx.save(); ctx.globalAlpha = .75*(1-ring);
+        ellipse(ox+(landX+.5)*cell,oy+(landY+.52)*cell,cell*(.15+ring*.38),cell*(.07+ring*.20),null,'#d5ffeb',2);
+        ctx.restore();
+      }
+      const beat = Math.sin(stride*Math.PI*6);
+      const height = (1-fall*fall)*(duck.mascot ? 1.95 : 1.7)*cell + Math.abs(beat)*cell*.09;
+      ellipse(gx,gy+cell*.11,cell*(.18+.12*fall),cell*(.07+.05*fall),'rgba(13,44,43,.23)');
+      const walkAngle = Math.atan2(y-landY,x-landX);
+      const turn = Math.max(0,Math.min(1,(age-.59-walk)/.16));
+      const delta = ANGLE[duck.dir]-walkAngle;
+      const heading = walkAngle + turn*Math.atan2(Math.sin(delta),Math.cos(delta));
+      if (stride > 0 && stride < 1) {
+        ctx.save(); ctx.translate(gx,gy); ctx.rotate(walkAngle);
+        for (const side of [-1,1]) {
+          ellipse(cell*(.12+side*beat*.16),cell*side*.20,cell*.092,cell*.055,'#ed9b39');
+        }
+        ctx.restore();
+      }
+      ctx.save(); ctx.translate(gx,gy-height); ctx.rotate(beat*.16);
+      ctx.scale(1+squash*.22,1-squash*.23);
+      duckShape(duck,0,0,cell,time,fall<1 ? 1 : 0,heading,false);
+      ctx.restore();
+    }
   }
 
   function paintPen(dpr) {
@@ -415,7 +543,7 @@
   }
 
   function updateIdle(dt) {
-    if (tut || done || !hearts || document.hidden || !$('overlay').hidden || !$('ad').hidden) {
+    if (arrival || tut || done || !hearts || document.hidden || !$('overlay').hidden || !$('ad').hidden) {
       resetIdle();
       return;
     }
@@ -442,6 +570,7 @@
       }
       ctx.restore();
     }
+    if (arrival) { drawArrival(time); drawCoach(time); return; }
     const offset = {};
     for (const e of effects) {
       const p = Math.sin(Math.PI * Math.min(e.t / 0.3, 1));
@@ -479,8 +608,9 @@
   }
   const shade = $('shade'), sctx = shade.getContext('2d');
   function drawCoach(time) {
-    shade.hidden = !tut; document.body.classList.toggle('tutorial', !!tut);
-    if (!tut) return;
+    const coaching = !!tut && !arrival;
+    shade.hidden = !coaching; document.body.classList.toggle('tutorial', coaching);
+    if (!coaching) return;
     const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight;
     if (shade.width !== Math.round(vw * dpr) || shade.height !== Math.round(vh * dpr)) { shade.width = Math.round(vw * dpr); shade.height = Math.round(vh * dpr); }
     const c = sctx, rect = canvas.getBoundingClientRect();
@@ -514,6 +644,11 @@
     }
     leaving = leaving.filter(l => l.d < far);
     effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' ? 1 : 0.4));
+    if (!document.hidden && $('overlay').hidden && $('ad').hidden && arrival) {
+      arrival.age += dt;
+      if (arrival.age >= arrival.end) finishArrival();
+    }
+    if (!document.hidden) drawSalutes(dt);
     updateIdle(dt);
     draw(now / 1000);
     requestAnimationFrame(frame);

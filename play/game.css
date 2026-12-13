@@ -72,3 +72,25 @@ body[data-pond=lantern]{background-image:url(pond-lantern.webp);background-color
 .victory #dlgStars span:nth-child(2){animation-delay:.16s}.victory #dlgStars span:nth-child(3){animation-delay:.32s}
 @keyframes earned-star{from{transform:translateY(12px) scale(.35);opacity:0}70%{transform:translateY(-3px) scale(1.18)}}
 @media(prefers-reduced-motion:reduce){#celebration,.victory #dlgStars span:not(.off){animation:none}}
+
+#celebration canvas{position:absolute;inset:0;width:100%;height:100%}
+#overlay.victory{
+  background:radial-gradient(ellipse at 50% 38%,#345b57 0,#173f44 32%,#0a262f 60%,#05141f 94%)
+}
+.victory section{isolation:isolate}
+.victory section::before,.victory section::after{content:"";position:absolute;pointer-events:none;z-index:-1;left:50%}
+.victory section::before{
+  top:0;width:min(83vw,400px);height:min(42vh,320px);transform:translateX(-50%);
+  background:repeating-conic-gradient(from 12deg at 50% 52%,transparent 0 13deg,#ffe8a323 16deg,transparent 20deg 30deg);
+  mask-image:radial-gradient(ellipse,#0005 6%,#000 36%,transparent 71%);
+  animation:pond-halo 6s ease-out both
+}
+.victory section::after{
+  top:min(38vh,292px);width:min(56vw,230px);height:18px;transform:translateX(-50%);
+  border:1px solid #ffdb8566;border-radius:50%;background:radial-gradient(ellipse,#ffd9986e,transparent 72%);
+  box-shadow:0 0 18px #ffe39b35
+}
+.victory #dlgTitle{text-shadow:0 2px 3px #071f25}
+.victory #dlgStars span:not(.off){text-shadow:0 0 16px #ffcd727a,0 2px 0 #9b612d}
+@keyframes pond-halo{from{opacity:.35;transform:translateX(-50%) rotate(-16deg) scale(.84)}to{opacity:1;transform:translateX(-50%) rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){.victory section::before{animation:none}}
