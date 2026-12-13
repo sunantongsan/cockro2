@@ -9,7 +9,7 @@
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
-  let board, bumps, leaving, effects, hint, done, cell, ox, oy, W, H;
+  let board, bumps, leaving, effects, hint, done, cell, ox, oy, W, H, tut = null;
 
   // ---------- sound (synthesised, no files) ----------
   let audio;
@@ -38,7 +38,37 @@
     bumps = 0; leaving = []; effects = []; hint = null; done = false;
     $('level').textContent = level;
     $('tip').style.opacity = level <= 2 ? 1 : 0;
-    hud(); layout();
+    tut = null;
+    if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
+    hud(); layout(); coach();
+  }
+
+  // ---------- tutorial: dark screen, a spotlight and a pointing hand ----------
+  const COACH = {
+    1: 'แตะลูกเป็ดตัวนี้ 👆<small>ลูกเป็ดจะเดินออกไปทางที่หันหน้า</small>',
+    2: 'ตัวนี้มีเพื่อนขวางทางอยู่ แตะแล้วจะชน<small>ต้องพาตัวที่ขวางออกก่อน · แตะที่ไหนก็ได้เพื่อไปต่อ</small>',
+    3: 'เป็ดหัวหม้อจะออกเป็นตัวสุดท้าย<small>พาลูก ๆ ออกให้หมดนะ · แตะเพื่อเริ่มเล่น</small>',
+  };
+  function coach() {
+    const el = $('coach');
+    if (!tut) { el.hidden = true; return; }
+    el.innerHTML = COACH[tut.step]; el.hidden = false;
+    const low = tut.y >= board.rows / 2;
+    el.style.top = low ? '6px' : ''; el.style.bottom = low ? '' : '6px';
+  }
+  function tutorialNext() {
+    if (tut.step === 1) {
+      let blocked = null;
+      for (let y = 0; y < board.rows && !blocked; y++) for (let x = 0; x < board.cols && !blocked; x++) {
+        const d = board.grid[y][x]; if (d && !d.mascot && R.blocker(board, x, y)) blocked = [x, y];
+      }
+      if (blocked) { tut = { step: 2, x: blocked[0], y: blocked[1] }; coach(); return; }
+    }
+    if (tut.step <= 2) {
+      for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) if (board.grid[y][x] && board.grid[y][x].mascot) tut = { step: 3, x, y };
+      coach(); return;
+    }
+    tut = null; save.tutorial = true; store(); coach();
   }
   function hud() {
     $('left').textContent = R.ducklingsLeft(board);
@@ -47,6 +77,10 @@
   }
 
   function tap(x, y) {
+    if (tut) {
+      if (tut.step !== 1) { tutorialNext(); return; }
+      if (x !== tut.x || y !== tut.y) return;
+    }
     if (done || x < 0 || y < 0 || x >= board.cols || y >= board.rows) return;
     const duck = board.grid[y][x];
     if (!duck) return;
@@ -64,6 +98,7 @@
     board.grid[y][x] = null;
     leaving.push({ duck, x, y, d: 0 });
     sfx.out(); hud();
+    if (tut) tutorialNext();
     if (duck.mascot) { done = true; setTimeout(win, 900); }
   }
   function say(x, y, text) { effects.push({ kind: 'say', x, y, text, t: 0 }); }
@@ -72,13 +107,59 @@
     const level = board.level, s = R.stars(bumps);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
     save.level = level + 1; store(); sfx.win();
-    dialog('เป็ดหัวหม้อพาลูกลงบ่อแล้ว!', s, bumps === 0 ? 'ไม่ชนเลยสักครั้ง เก่งมาก!' : 'ชน ' + bumps + ' ครั้ง · ลองใหม่ให้ได้ 3 ดาวก็ได้',
-      'ด่านต่อไป ▶', () => start(save.level));
+    dialog('ยินดีด้วย! ผ่านด่าน ' + level, s,
+      'เป็ดหัวหม้อขอบคุณที่ช่วยพาลูก ๆ ลงบ่อ 🙏\n' + (bumps === 0 ? 'ไม่ชนเลยสักครั้ง เก่งมาก!' : 'ชน ' + bumps + ' ครั้ง · เล่นใหม่ให้ได้ 3 ดาวก็ได้นะ'),
+      'ด่านต่อไป ▶', () => adThen(() => start(save.level)), true);
   }
+
+  // ---------- interstitial ad before the next level ----------
+  // The Android shell exposes window.PotDuckAds once the AdMob SDK is in it; without it the game goes straight on.
+  function adThen(next) {
+    const ads = window.PotDuckAds;
+    if (!ads || !ads.showInterstitial) { next(); return; }
+    let finished = false;
+    const finish = () => { if (finished) return; finished = true; $('ad').hidden = true; next(); };
+    window.__potduckAdDone = finish;
+    $('ad').hidden = false;
+    setTimeout(finish, 20000);
+    try { ads.showInterstitial(); } catch (e) { finish(); }
+  }
+
+  // ---------- the pot-head duck bowing with a wai ----------
+  const wai = $('wai'), wctx = wai.getContext('2d');
+  function drawWai(t) {
+    const c = wctx, e = (x, y, rx, ry, fill, stroke, lw) => {
+      c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 4; c.stroke(); }
+    };
+    const ph = t % 2.4, bow = ph < 1.4 ? Math.sin(Math.PI * ph / 1.4) : 0;
+    c.clearRect(0, 0, 440, 380);
+    e(220, 352, 120, 18, 'rgba(0,0,0,.12)');
+    e(176, 345, 30, 12, '#ff8a1f'); e(264, 345, 30, 12, '#ff8a1f');
+    e(220, 272, 108, 86, '#fff', '#b9c3c9', 5);
+    c.save(); c.translate(220, 215); c.scale(1, 1 - bow * 0.1); c.translate(0, bow * 34); c.translate(-220, -215);
+    e(220, 155, 72, 70, '#fff', '#b9c3c9', 5);
+    c.lineWidth = 6; c.strokeStyle = '#333'; c.lineCap = 'round';
+    for (const x of [192, 248]) { c.beginPath(); c.arc(x, 160, 12, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    e(176, 182, 14, 8, 'rgba(255,140,160,.5)'); e(264, 182, 14, 8, 'rgba(255,140,160,.5)');
+    e(220, 190, 28, 15, '#ff8a1f', '#d2600a', 3);
+    c.fillStyle = '#8a99a1'; c.fillRect(146, 64, 148, 42);
+    e(220, 106, 74, 12, '#6f7d84'); e(136, 82, 16, 10, '#5d6b73'); e(304, 82, 16, 10, '#5d6b73');
+    e(220, 64, 80, 15, '#a9b6bd', '#4f5c63', 4);
+    c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(168, 72, 14, 30);
+    c.restore();
+    // wings pressed together in a wai, in front of the chest, rising a little as it bows
+    const hy = 238 + bow * 18;
+    c.save(); c.translate(208, hy); c.rotate(0.22); e(0, 0, 20, 52, '#fff', '#b9c3c9', 4); c.restore();
+    c.save(); c.translate(232, hy); c.rotate(-0.22); e(0, 0, 20, 52, '#fff', '#b9c3c9', 4); c.restore();
+  }
+  function waiLoop(now) { if ($('overlay').hidden || wai.hidden) return; drawWai(now / 1000); requestAnimationFrame(waiLoop); }
 
   // ---------- dialog ----------
   let onMain = null;
-  function dialog(title, starCount, body, mainText, action) {
+  function dialog(title, starCount, body, mainText, action, bowing) {
+    wai.hidden = !bowing; $('dlgSound').hidden = !!bowing;
+    if (bowing) requestAnimationFrame(waiLoop);
     $('dlgTitle').textContent = title;
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
     $('dlgBody').textContent = body;
@@ -97,6 +178,7 @@
   // TODO(ads): show a rewarded ad before giving the hint.
   $('hint').onclick = () => { if (!done) { const f = R.freeDuck(board); if (f) hint = { x: f[0], y: f[1], t: 0 }; } };
   window.addEventListener('gamebackground', store);
+  document.addEventListener('pointerdown', e => { if (tut && tut.step !== 1 && e.target !== canvas) tutorialNext(); });
 
   // ---------- layout & input ----------
   function layout() {
@@ -177,6 +259,25 @@
       ctx.fillStyle = '#fff'; roundRect(tx - w / 2, ty - cell * 0.24 - 6, w, cell * 0.24 + 12, 10); ctx.fill();
       ctx.fillStyle = '#24414d'; ctx.fillText(e.text, tx, ty);
       ctx.globalAlpha = 1;
+    }
+    drawCoach(time);
+  }
+  const shade = $('shade'), sctx = shade.getContext('2d');
+  function drawCoach(time) {
+    shade.hidden = !tut; document.body.classList.toggle('tutorial', !!tut);
+    if (!tut) return;
+    const dpr = window.devicePixelRatio || 1, vw = innerWidth, vh = innerHeight;
+    if (shade.width !== Math.round(vw * dpr) || shade.height !== Math.round(vh * dpr)) { shade.width = Math.round(vw * dpr); shade.height = Math.round(vh * dpr); }
+    const c = sctx, rect = canvas.getBoundingClientRect();
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, vw, vh);
+    const cx = rect.left + ox + (tut.x + 0.5) * cell, cy = rect.top + oy + (tut.y + 0.5) * cell, r = cell * (tut.step === 3 ? 0.68 : 0.58);
+    c.beginPath(); c.rect(0, 0, vw, vh); c.arc(cx, cy, r + Math.sin(time * 4) * 2, 0, Math.PI * 2, true);
+    c.fillStyle = 'rgba(0,15,25,.72)'; c.fill();
+    c.beginPath(); c.arc(cx, cy, r + 3, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,240,150,.9)'; c.lineWidth = 3; c.stroke();
+    if (tut.step === 1) {
+      const press = (Math.sin(time * 5) + 1) / 2;
+      c.font = Math.round(Math.max(cell * 0.7, 40)) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('👆', cx + cell * 0.3, cy + cell * (0.62 + press * 0.15));
     }
   }
   function roundRect(x, y, w, h, r) {

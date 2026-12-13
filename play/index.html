@@ -6,14 +6,16 @@
   <div class="count"><span>ลูกเป็ดในรัง</span><b id="left">0</b></div>
 </header>
 <p id="tip">แตะลูกเป็ด มันจะเดินไปทางที่หันหน้า · ถ้ามีตัวขวาง จะเดินไม่ได้</p>
-<main><canvas id="board" aria-label="รังลูกเป็ด"></canvas></main>
+<main><canvas id="board" aria-label="รังลูกเป็ด"></canvas><div id="coach" hidden></div></main>
 <footer>
   <div class="bumps"><span>ชน</span><b id="bumps">0</b><i id="starsNow">★★★</i></div>
   <button id="hint" class="pill">💡 คำใบ้</button>
   <button id="restart" class="pill">↺ เริ่มใหม่</button>
 </footer>
+<canvas id="shade" hidden></canvas>
+<div id="ad" hidden><small>โฆษณา</small><b>ด่านต่อไปกำลังมา…</b></div>
 <div id="overlay" hidden><section role="dialog" aria-modal="true">
-  <h2 id="dlgTitle"></h2><div id="dlgStars"></div><p id="dlgBody"></p>
+  <canvas id="wai" width="440" height="380" hidden></canvas><h2 id="dlgTitle"></h2><div id="dlgStars"></div><p id="dlgBody"></p>
   <button id="dlgMain" class="big"></button><button id="dlgSound" class="pill"></button>
   <small id="ver"></small>
 </section></div>

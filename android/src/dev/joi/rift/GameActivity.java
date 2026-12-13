@@ -20,7 +20,7 @@ public final class GameActivity extends Activity {
     private static final Object PATCH_LOCK=new Object();
     private PatchStore patches;
     private WebView game;
-    private TextView status;
+    private TextView status,version;
     private ProgressBar bar;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView label(String value,int size){
@@ -33,25 +33,35 @@ public final class GameActivity extends Activity {
         welcome.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff8fd8ef,0xff3fa7c9}));
         ImageView duck=new ImageView(this);duck.setImageResource(getApplicationInfo().icon);
         welcome.addView(duck,new FrameLayout.LayoutParams(dp(170),dp(170),Gravity.CENTER));
+        android.animation.ObjectAnimator bob=android.animation.ObjectAnimator.ofFloat(duck,"translationY",0f,-dp(14));
+        bob.setDuration(650);bob.setRepeatCount(-1);bob.setRepeatMode(android.animation.ValueAnimator.REVERSE);bob.start();
         LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(24),dp(18),dp(24),dp(28));panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xee2d8bb0,0xff1f6a88}));
-        panel.addView(label("เป็ดหัวหม้อ",26));status=label("กำลังตรวจสอบแพตช์…",15);panel.addView(status);
+        panel.addView(label("เป็ดหัวหม้อ",26));
+        version=label("",13);version.setAlpha(0.8f);panel.addView(version);
+        status=label("กำลังตรวจสอบแพตช์…",15);status.setPadding(0,dp(10),0,dp(6));panel.addView(status);
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
         welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(welcome);
+        final long shown=System.currentTimeMillis();
         worker.execute(()->{
             String message;
             try{
                 synchronized(PATCH_LOCK){
                 patches=new PatchStore(getApplicationContext());
-                int before=patches.revision();
+                final int before=patches.revision();
+                runOnUiThread(()->version.setText("แพตช์ในเครื่อง "+before));
                 patches.update(PatchStore::network,(text,pct)->runOnUiThread(()->{
                     if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(pct);status.setText(text+"  "+pct+"%");
                 }));
-                message=patches.revision()>before?"อัปเดตเรียบร้อย · กำลังเข้าเกม":"เกมพร้อมแล้ว";
+                int now=patches.revision();
+                message=now>before?"อัปเดตเป็นแพตช์ "+now+" เรียบร้อย":"แพตช์ล่าสุดแล้ว · กำลังเข้าเกม";
+                final int current=now;runOnUiThread(()->version.setText("แพตช์ "+current));
                 }
-            }catch(Exception e){message="ใช้เกมที่มีในเครื่อง · กำลังเข้าเกม";}
+            }catch(Exception e){message="ออฟไลน์ · ใช้แพตช์ที่มีในเครื่อง";}
             final String ready=message;
-            runOnUiThread(()->{if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(100);status.setText(ready);status.postDelayed(()->{if(!isDestroyed())openGame();},350);});
+            // keep the patch screen up long enough to read
+            long wait=Math.max(600,1600-(System.currentTimeMillis()-shown));
+            runOnUiThread(()->{if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(100);status.setText(ready);status.postDelayed(()->{if(!isDestroyed()){bob.cancel();openGame();}},wait);});
         });
     }
     private void openGame(){

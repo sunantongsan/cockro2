@@ -68,6 +68,7 @@ final class PatchStore {
         JSONObject next=json(remote.open("patch.json"));
         int rev=next.getInt("revision");
         if(rev<=revision)return;
+        progress.show("พบแพตช์ใหม่ "+rev,0);
         if(next.getInt("minEngine")>2)throw new IOException("engine");
         JSONArray list=next.getJSONArray("files");
         Set<String> paths=new HashSet<>();long total=0;
@@ -88,7 +89,7 @@ final class PatchStore {
                 try{copy(open(path),dest,f,done,total,progress,false);reused=true;}catch(IOException ignored){}
                 if(!reused)copy(remote.open(path+"?revision="+rev),dest,f,done,total,progress,true);
                 done+=f.getLong("bytes");
-                progress.show("เตรียมไฟล์แพตช์ "+rev,(int)(done*100/total));
+                progress.show("ติดตั้งแพตช์ "+rev+" · "+kb(done)+" / "+kb(total),(int)(done*100/total));
             }
             try(FileOutputStream out=new FileOutputStream(new File(stage,"patch.json"))){out.write(next.toString().getBytes("UTF-8"));out.getFD().sync();}
             File target=new File(root,"r"+rev);remove(target);
@@ -103,7 +104,7 @@ final class PatchStore {
             while((n=in.read(buf))!=-1){
                 seen+=n;if(seen>expected)throw new IOException("size");sha.update(buf,0,n);out.write(buf,0,n);
                 int pct=(int)((done+seen)*100/total);
-                if(download&&pct!=last){progress.show("กำลังดาวน์โหลดแพตช์",pct);last=pct;}
+                if(download&&pct!=last){progress.show("กำลังดาวน์โหลดแพตช์ · "+kb(done+seen)+" / "+kb(total),pct);last=pct;}
             }
             if(seen!=expected)throw new IOException("short file");
             StringBuilder hex=new StringBuilder();for(byte b:sha.digest())hex.append(String.format(Locale.US,"%02x",b&255));
@@ -111,6 +112,7 @@ final class PatchStore {
             out.getFD().sync();
         }
     }
+    static String kb(long n){return n<1024*1024?String.format(Locale.US,"%.0f KB",n/1024.0):String.format(Locale.US,"%.1f MB",n/1048576.0);}
     private static void remove(File f){
         if(f==null||!f.exists())return;
         if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File p:children)remove(p);}
