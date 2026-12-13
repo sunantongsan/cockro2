@@ -21,6 +21,8 @@ public final class GameActivity extends Activity {
     private static final Object PATCH_LOCK=new Object();
     private PatchStore patches;
     private WebView game;
+    private FrameLayout root, welcome;
+    private Button enter;
     private TestLevelAds levelAds;
     private TextView status,version;
     private ProgressBar bar;
@@ -31,7 +33,9 @@ public final class GameActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(5894);
-        FrameLayout welcome=new FrameLayout(this);
+        root=new FrameLayout(this);
+        welcome=new FrameLayout(this);
+        welcome.setClickable(true);
         welcome.setBackgroundColor(0xff074739);
         ImageView art=new ImageView(this);
         try(InputStream in=getAssets().open("welcome-pond.webp")){
@@ -40,19 +44,28 @@ public final class GameActivity extends Activity {
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         welcome.addView(art,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);
-        title.setPadding(0,dp(28),0,0);
+        title.setPadding(0, getResources().getDisplayMetrics().heightPixels * 6 / 100,0,0);
         TextView english=label("Pot Duck",48);
         english.setTypeface(Typeface.SERIF,Typeface.BOLD);english.setTextColor(0xffffdf85);
         english.setShadowLayer(dp(4),0,dp(3),0xff4a4223);title.addView(english);
         TextView thai=label("เป็ดหัวหม้อ",28);thai.setTypeface(Typeface.DEFAULT_BOLD);
         thai.setShadowLayer(dp(3),0,dp(2),0xff194535);title.addView(thai);
         welcome.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
-        LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(32),dp(24),dp(32),dp(28));panel.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(32),dp(24),dp(32),getResources().getDisplayMetrics().heightPixels * 7 / 100);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x0005322b,0xee05322b}));
         version=label("",13);version.setAlpha(0.8f);panel.addView(version);
         status=label("กำลังตรวจสอบแพตช์…",15);status.setPadding(0,dp(10),0,dp(6));panel.addView(status);
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffcf65));panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
-        welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(welcome);
+        enter=new Button(this);
+        enter.setText("เริ่มเล่น");enter.setTextSize(21);enter.setTextColor(0xff56340f);
+        enter.setTypeface(Typeface.DEFAULT_BOLD);enter.setVisibility(View.GONE);
+        GradientDrawable gold=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffde77,0xffffb33e});
+        gold.setCornerRadius(dp(32));gold.setStroke(dp(2),0xfffff0a5);enter.setBackground(gold);
+        LinearLayout.LayoutParams buttonSize=new LinearLayout.LayoutParams(
+                Math.min(dp(260),getResources().getDisplayMetrics().widthPixels*72/100),dp(54));
+        buttonSize.gravity=Gravity.CENTER_HORIZONTAL;panel.addView(enter,buttonSize);
+        welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+        root.addView(welcome);setContentView(root);
         levelAds = new TestLevelAds(this);
         MobileAds.initialize(this, result -> runOnUiThread(() -> { levelAds.preload(); levelAds.hearts.preload(); }));
         worker.execute(()->{
@@ -66,7 +79,7 @@ public final class GameActivity extends Activity {
                     if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(pct);status.setText(text+"  "+pct+"%");
                 }));
                 int now=patches.revision();
-                message=now>before?"อัปเดตเป็นแพตช์ "+now+" เรียบร้อย":"แพตช์ล่าสุดแล้ว · กำลังเข้าเกม";
+                message=now>before?"อัปเดตเป็นแพตช์ "+now+" เรียบร้อย":"แพตช์ล่าสุดแล้ว";
                 final int current=now;runOnUiThread(()->version.setText("แพตช์ "+current));
                 }
             }catch(Exception e){message="ออฟไลน์ · ใช้แพตช์ที่มีในเครื่อง";}
@@ -78,7 +91,21 @@ public final class GameActivity extends Activity {
         game=new WebView(this);WebSettings settings=game.getSettings();
         settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);settings.setAllowUniversalAccessFromFileURLs(false);
+        // The native welcome button is the player's gesture to start music and play.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         game.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url){
+                if(!url.equals(ORIGIN+"index.html") || isDestroyed())return;
+                view.evaluateJavascript("document.getElementById('enterNest').textContent",value->{
+                    if(isDestroyed())return;
+                    try {
+                        Object caption=new JSONTokener(value == null ? "null" : value).nextValue();
+                        if(caption instanceof String)enter.setText((String)caption);
+                    } catch(org.json.JSONException ignored) {}
+                    bar.setVisibility(View.GONE);
+                    enter.setVisibility(View.VISIBLE);
+                });
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest r){return !r.getUrl().toString().equals(ORIGIN+"index.html");}
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest r){
                 String url=r.getUrl().toString();
@@ -103,7 +130,23 @@ public final class GameActivity extends Activity {
             }
         }, "PotDuckTouch");
         game.addJavascriptInterface(levelAds, "PotDuckAds");
-        setContentView(game);
+        root.addView(game,0,new FrameLayout.LayoutParams(-1,-1));
+        game.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        enter.setOnClickListener(v->{
+            enter.setEnabled(false);
+            game.evaluateJavascript("document.getElementById('enterNest').click();document.body.dataset.ready==='1'",ready->{
+                if(isDestroyed())return;
+                if(!"true".equals(ready)){enter.setEnabled(true);return;}
+                game.postVisualStateCallback(1,new WebView.VisualStateCallback(){
+                    @Override public void onComplete(long requestId){
+                        if(isDestroyed())return;
+                        root.removeView(welcome);
+                        game.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                        game.requestFocus();
+                    }
+                });
+            });
+        });
         settings.setAllowFileAccess(false);game.loadUrl(ORIGIN+"index.html");
     }
     void finishHeartVideo(int request, int status) {

@@ -26,6 +26,13 @@ public final class Runner extends Instrumentation {
         if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView w=web(g.getChildAt(i));if(w!=null)return w;}}
         return null;
     }
+    private android.widget.Button startButton(View v) {
+        if(v instanceof android.widget.Button && v.isShown() && v.isEnabled())return (android.widget.Button)v;
+        if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){
+            android.widget.Button found=startButton(g.getChildAt(i));if(found!=null)return found;
+        }}
+        return null;
+    }
     public void onStart() {
         Bundle output=new Bundle();
         try {
@@ -36,7 +43,13 @@ public final class Runner extends Instrumentation {
                 Thread.sleep(700);
                 ArrayBlockingQueue<String> result=new ArrayBlockingQueue<>(1);
                 runOnMainSync(()->{
-                    WebView w=web(a.getWindow().getDecorView());
+                    View root=a.getWindow().getDecorView();
+                    android.widget.Button enter=startButton(root);
+                    if(enter!=null){enter.performClick();result.offer("starting");return;}
+                    WebView w=web(root);
+                    if(w!=null && w.getImportantForAccessibility()==View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS){
+                        result.offer("checking patch");return;
+                    }
                     if(w==null){result.offer("welcome");return;}
                     w.evaluateJavascript(probe(),value->result.offer(value==null?"null":value));
                 });
