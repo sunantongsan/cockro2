@@ -12,10 +12,10 @@ const RiftDefense=(()=>{
   const waves=8, maxHP=100, names=['เหนือ','ตะวันออก','ใต้','ตะวันตก'];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const bound=(v,a,b)=>Math.max(a,Math.min(v,b));
-  function fresh(){return {version:2,phase:'prep',wave:0,hp:maxHP,scrap:128,baseLevel:1,gunLevel:1,kills:0,hero:{x:330,y:414,target:null,face:1,cool:0},walls:pads.map(()=>0),towers:pads.map(()=>null),enemies:[],spawned:0,count:0,spawnIn:0,id:0,order:null,clock:0}}
-  const total=w=>8+w*3;
+  function fresh(){return {version:2,phase:'prep',wave:0,hp:maxHP,scrap:128,baseLevel:1,gunLevel:1,kills:0,hero:{x:342,y:445,target:null,face:1,cool:0},walls:pads.map(()=>0),towers:pads.map(()=>null),enemies:[],spawned:0,count:0,spawnIn:0,id:0,order:null,clock:0}}
+  const total=w=>w===1?5:8+w*3;
   const upgrade=t=>Math.ceil(kits[t.type].cost*(.58+t.level*.30));
-  const nextSide=(s,n)=>(n+Math.max(0,s.wave-1))%4;
+  const nextSide=(s,n)=>s.wave===1?0:(n+Math.max(0,s.wave-1))%4;
   function begin(s){
     if(s.phase!=='prep'||s.order)return false;
     s.phase='wave';s.wave++;s.spawned=0;s.count=total(s.wave);s.spawnIn=.12;
@@ -23,7 +23,7 @@ const RiftDefense=(()=>{
   }
   function move(s,x,y){
     if(s.phase==='lost'||s.phase==='won')return;
-    s.hero.target={x:bound(x,10,width-10),y:bound(y,10,height-10)};s.order=null;
+    s.hero.target={x:bound(x,10,width-10),y:bound(y,10,height-10)};s.order=null;s.hero.route=null;
   }
   function estimate(s,pad,type){
     const t=s.towers[pad];if(!pads[pad]||!kits[type])return {why:'เลือกแท่นก่อน'};
@@ -34,7 +34,14 @@ const RiftDefense=(()=>{
   function order(s,pad,type){
     if(!['prep','wave'].includes(s.phase))return 'การต่อสู้จบแล้ว';
     const {why}=estimate(s,pad,type);if(why)return why;
-    const p=pads[pad];move(s,p.x,p.y+12);s.order={pad,type,time:0,wall:!s.walls[pad]};return '';
+    const p=pads[pad];move(s,p.x,p.y+12);
+    // When going to the far side, walk around the house through its side yard.
+    const h=s.hero,dest=h.target;
+    if((h.y>367&&dest.y<320)||(h.y<320&&dest.y>367)){
+      const side=(h.x+dest.x)/2>=330?461:195;
+      h.route=[{x:side,y:dest.y<320?310:405},dest];h.target={x:side,y:h.y};
+    }
+    s.order={pad,type,time:0,wall:!s.walls[pad]};return '';
   }
   function deploy(s,dt,events){
     const job=s.order;if(!job||dist(s.hero,pads[job.pad])>25)return;
@@ -47,9 +54,9 @@ const RiftDefense=(()=>{
     events.push({kind:'build',pad:job.pad});
   }
   function spawn(s,rng){
-    const n=s.spawned++,side=nextSide(s,n),off=(rng()-.5)*328,outs=[{x:330+off,y:-8},{x:668,y:360+off},{x:330+off,y:728},{x:-8,y:360+off}];
+    const n=s.spawned++,side=nextSide(s,n),off=(rng()-.5)*(s.wave===1?58:328),outs=[{x:330+off,y:-8},{x:668,y:360+off},{x:330+off,y:728},{x:-8,y:360+off}];
     const boss=s.wave===waves&&n===s.count-1;
-    const type=boss?2:(s.wave>=2&&n%5===3?2:n%3===2?1:0);
+    const type=boss?2:(s.wave>=2&&n%5===3?2:s.wave>=2&&n%3===2?1:0);
     const hp=Math.round(([14,10,42][type]+(s.wave-1)*[5,4,11][type])*(boss?2.7:1));
     s.enemies.push({...outs[side],id:++s.id,type,boss,hp,max:hp,speed:([35,54,26][type]+s.wave*1.8)*(boss?.7:1),seed:rng()*6.28,angle:0,flash:0});
   }
@@ -93,13 +100,13 @@ const RiftDefense=(()=>{
     s.clock+=dt;const h=s.hero;
     if(h.target){
       const d=dist(h,h.target),stride=230*dt;
-      if(d<=stride){h.x=h.target.x;h.y=h.target.y;h.target=null}
+      if(d<=stride){h.x=h.target.x;h.y=h.target.y;h.target=h.route?.shift()||null}
       else{const dx=h.target.x-h.x,dy=h.target.y-h.y;h.x+=dx/d*stride;h.y+=dy/d*stride;if(Math.abs(dx)>2)h.face=dx>0?1:-1}
     }
     deploy(s,dt,ev);
     if(s.phase!=='wave')return ev;
     s.spawnIn-=dt;
-    if(s.spawned<s.count&&s.spawnIn<=0){spawn(s,rng);s.spawnIn+=Math.max(.28,.89-s.wave*.055)}
+    if(s.spawned<s.count&&s.spawnIn<=0){spawn(s,rng);s.spawnIn+=s.wave===1?1.45:Math.max(.28,.89-s.wave*.055)}
     for(let i=0;i<s.towers.length;i++){
       const t=s.towers[i];if(!t)continue;t.cool=Math.max(0,t.cool-dt);
       if(!t.cool&&shoot(s,pads[i],t.type,t.level,ev))t.cool=kits[t.type].delay/(1+.08*(t.level-1));

@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e1b22"><title>จ่อย · บ้านจ่อยกลางทะเลทราย</title><link rel="stylesheet" href="game.css"></head><body>
 <main>
-<header><div class="identity"><img src="art/joi-face.webp" alt="จ่อย"><div><h1>บ้านจ่อยกลางทะเลทราย</h1><small>ป้องกันฝูงแมลงยักษ์</small></div></div><div class="meters"><div class="meter"><span>บ้าน</span><b id="hp"></b><i><em id="shield"></em></i></div><div class="scrap"><span aria-hidden="true">◉</span><div><small>เหรียญ</small><strong id="wallet"></strong></div></div></div><button id="pause" aria-label="หยุดเกมชั่วคราว">Ⅱ</button></header>
+<header><div class="identity"><img src="art/frontier-joi.webp" alt="จ่อย"><div><h1>บ้านจ่อย</h1><small>ชายแดนทะเลทราย</small></div></div><div class="meters"><div class="meter"><span>บ้าน</span><b id="hp"></b><i><em id="shield"></em></i></div><div class="scrap"><span aria-hidden="true">◉</span><div><small>เหรียญ</small><strong id="wallet"></strong></div></div></div><button id="pause" aria-label="หยุดเกมชั่วคราว"><span class="pauseBars" aria-hidden="true"></span></button></header>
 <div class="layout"><section id="arena" aria-label="สนามป้องกันฐาน">
 <div class="field"><canvas id="world" width="660" height="720" aria-label="ลากสนามเพื่อพาจ่อยเดิน"></canvas><div id="padTargets" aria-label="แนวกำแพงรอบบ้าน"></div></div>
 <div id="wavetag"><i></i><span id="tag"></span></div><div id="notice" role="status"></div>
 </section><aside>
 <section class="wave"><div><small id="phaseLabel"></small><h2 id="waveTitle"></h2></div><div id="counter"></div></section>
 <div id="progress"><i></i></div>
-<section class="workshop"><div class="line"><h3>ป้อมบนกำแพง</h3><span id="towerCount"></span></div><div id="kits"></div></section>
+<div id="lesson"><strong id="lessonTitle"></strong><p id="lessonHint"></p><button id="lessonAction" class="launch"></button></div><button id="shopToggle" aria-expanded="false">โรงช่าง</button><section class="workshop"><div class="line"><h3>ป้อมบนกำแพง</h3><span id="towerCount"></span></div><div id="kits"></div></section>
 <div id="upgrades"><button id="baseUp"></button><button id="gunUp"></button></div><p id="hint"></p><div id="choice" hidden></div><button class="launch" id="launch"></button>
-</aside></div></main><div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><small id="dialogTag"></small><h2 id="dialogTitle"></h2><p id="dialogBody"></p><button id="resume" class="launch"></button></section></div>
+</aside></div></main><div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><small id="dialogTag"></small><h2 id="dialogTitle"></h2><p id="dialogBody"></p><button id="practice" type="button"></button><button id="sound" type="button"></button><button id="resume" class="launch"></button></section></div>
 <script src="defense.js"></script><script src="game.js"></script></body></html>

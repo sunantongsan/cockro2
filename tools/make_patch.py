@@ -6,8 +6,9 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "play"
 paths = ["index.html", "game.css", "game.js", "defense.js",
-         "art/joi.webp", "art/joi-face.webp", "art/desert-ground.webp",
-         "art/giant-insects.webp", "art/homestead-defense.webp"]
+         "art/frontier.webp", "art/frontier-joi.webp", "art/frontier-cast.webp",
+         "art/frontier-defense.webp",
+         "art/desert-ground.webp", "art/homestead-defense.webp"]
 files = []
 for path in paths:
     data = (root / path).read_bytes()

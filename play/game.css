@@ -7,3 +7,22 @@ body,main{background:#574531}header{background:linear-gradient(105deg,#60472f,#3
 aside{background:linear-gradient(145deg,#665039,#392f27);border-color:#bea16d}.kit,#upgrades button,#pause{background:#4c392b;border-color:#a78d60}.kit[aria-pressed=true]{background:#80613c}.wave small,.meter span,.identity small,.scrap small,#hint,#towerCount,#counter{color:#ecdbb2}
 #progress i,.meter em{background:#eabd70}#wavetag{background:#513e2add;border-color:#bda576}#wavetag i{background:#d8b15e}#choice{background:#5b482f;border-color:#b6a27e}#choice button{background:#6b5737}#notice{background:#493521eb}#overlay section{background:#59442e}
 @media(max-width:740px) and (orientation:portrait){.identity h1{font-size:15px}.identity{gap:4px}.meters{gap:8px}#choice{flex-wrap:wrap}.kit b{font-size:12px}}
+body,main{background:#211f19;color:#fff0d1}
+header{background:linear-gradient(110deg,#2c3028,#25251e);border-bottom:2px solid #967743;padding-block:7px}
+.identity img{object-fit:contain;background:#696748;border:1px solid #ae976c}.identity h1{font-size:20px;white-space:nowrap}.identity small{color:#ddc7a3}
+#pause{display:grid;place-items:center;border-radius:50%;border-color:#8d8369;background:#36382e;min-width:36px;min-height:36px}.pauseBars{display:block;width:10px;height:13px;border-left:3px solid #f4e0b0;border-right:3px solid #f4e0b0}
+#arena:before{display:none}.field{max-width:none}aside{background:linear-gradient(125deg,#303329,#22251e);border-color:#917649;gap:9px}
+#wavetag{background:#282b23e8;color:#fff2d5;border-color:#968365;padding:6px 11px;border-radius:16px;box-shadow:0 2px 5px #49311f33}
+#lesson{grid-column:1/-1;display:grid;gap:5px}#lesson strong{font-size:20px;color:#fff4d8}#lessonHint{margin:0;color:#e4dbbf;font-size:14px}#lessonAction{margin-top:4px}
+#shopToggle,#practice,#sound{border:1px solid #8a795b;border-radius:7px;background:#34392d;color:#f5e6c3;padding:8px 12px;font-size:14px}#sound,#practice{margin-bottom:10px}
+.launch{background:linear-gradient(#f9d999,#daad61);color:#3b2b1c;border-color:#f6d99d;min-height:43px}
+.model{background-image:url(art/frontier-defense.webp)}.kit{background:#35392e;border-color:#776e55}
+main:not(.shop-open) .workshop,main:not(.shop-open) #upgrades,main:not(.shop-open) #choice,.guided #launch,.guided #hint,.guided .wave,.guided #progress{display:none!important}
+main:not(.guided) #hint{color:#d7cdb0}#counter{font-size:13px}.wave h2{color:#fff3cb}
+#shopToggle{grid-column:1/-1}.meter em{background:#a3b47a}#overlay section{background:#30362b}
+@media(max-width:740px) and (orientation:portrait){
+  aside{padding:10px 14px max(11px,env(safe-area-inset-bottom));gap:6px;max-height:48dvh;overflow:auto}
+  .identity h1{font-size:18px}.identity small{font-size:11px}.identity{gap:7px}.identity img{height:38px;width:38px}
+  .field{max-width:none}#lesson{grid-template-columns:1fr;gap:2px}#lesson strong{font-size:18px}
+  .guided aside{max-height:38dvh}#wavetag{top:10px;left:11px}#hint{max-width:47vw}#shopToggle{padding:6px;min-height:35px}#notice{bottom:11px}
+}
