@@ -45,7 +45,7 @@ public final class GameActivity extends Activity {
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
         welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(welcome);
         levelAds = new TestLevelAds(this);
-        MobileAds.initialize(this, result -> runOnUiThread(() -> levelAds.preload()));
+        MobileAds.initialize(this, result -> runOnUiThread(() -> { levelAds.preload(); levelAds.hearts.preload(); }));
         final long shown=System.currentTimeMillis();
         worker.execute(()->{
             String message;
@@ -100,6 +100,12 @@ public final class GameActivity extends Activity {
         setContentView(game);
         settings.setAllowFileAccess(false);game.loadUrl(ORIGIN+"index.html");
     }
+    void finishHeartVideo(int request, int status) {
+        if (game != null && !isDestroyed()) {
+            game.evaluateJavascript("if(window.__potduckRewardDone) window.__potduckRewardDone(" + request + "," + status + ")", null);
+        }
+    }
+
     void finishLevelAd() {
         if (game != null && !isDestroyed()) {
             game.evaluateJavascript("if(window.__potduckAdDone) window.__potduckAdDone()", null);

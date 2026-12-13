@@ -12,11 +12,12 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 public final class TestLevelAds {
     private static final String TEST_UNIT = "ca-app-pub-3940256099942544/1033173712";
     private final GameActivity activity;
+    final HeartVideo hearts;
     private InterstitialAd ready;
     private boolean loading, showing;
     private long loadedAt;
 
-    TestLevelAds(GameActivity activity) { this.activity = activity; }
+    TestLevelAds(GameActivity activity) { this.activity = activity; hearts = new HeartVideo(activity); }
 
     void preload() {
         if (loading || ready != null || activity.isDestroyed() || activity.isFinishing()) return;
@@ -31,6 +32,10 @@ public final class TestLevelAds {
             }
             @Override public void onAdFailedToLoad(LoadAdError error) { loading = false; }
         });
+    }
+
+    @JavascriptInterface public void showRewarded(int request) {
+        activity.runOnUiThread(() -> hearts.show(request));
     }
 
     @JavascriptInterface public void showInterstitial() {

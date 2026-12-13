@@ -15,6 +15,8 @@
 
   let board, bumps, leaving, effects, hint, done, cell, ox, oy, W, H, tut = null;
 
+  let hearts = 3, rewardRequest = 0, pendingReward = 0;
+
   // ---------- sound (synthesised, no files) ----------
   let audio;
   function tone(freq, end, dur, type, vol, delay) {
@@ -41,13 +43,23 @@
   const ponds = ['lotus', 'maple', 'lantern'];
   const windup = 0.24;
 
-  function start(level) {
+  function start(level, resume = false) {
     board = R.generate(level);
     const now = performance.now() / 1000;
     for (const row of board.grid) for (const duck of row) {
       if (duck) duck.nextGlance = now + 1 + Math.random() * 7;
     }
-    bumps = 0; leaving = []; effects = []; hint = null; done = false;
+    hearts = 3; bumps = 0;
+    const prior = resume && save.nest;
+    if (prior && prior.level === level && Array.isArray(prior.removed) &&
+        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3) {
+      for (const id of prior.removed) {
+        const row = board.grid[Math.floor(id / board.cols)], x = id % board.cols;
+        if (row && row[x] && !row[x].mascot) row[x] = null;
+      }
+      hearts = prior.hearts; bumps = prior.bumps;
+    }
+    leaving = []; effects = []; hint = null; done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
     $('tip').textContent = board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
@@ -55,6 +67,7 @@
     tut = null;
     if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
     hud(); layout(); coach();
+    if (!resume) { delete save.nest; store(); }
   }
 
   // ---------- tutorial: dark screen, a spotlight and a pointing hand ----------
@@ -86,11 +99,54 @@
   }
   function hud() {
     $('left').textContent = R.ducklingsLeft(board);
-    $('bumps').textContent = bumps;
+    $('hearts').textContent = '♥'.repeat(hearts) + '♡'.repeat(3 - hearts);
+    $('hearts').setAttribute('aria-label', 'หัวใจ ' + hearts + ' จาก 3');
     $('starsNow').textContent = '★'.repeat(R.stars(bumps)) + '☆'.repeat(3 - R.stars(bumps));
   }
 
+  function checkpoint() {
+    if (!save.tutorial && board.level === 1) return;
+    const removed = [];
+    board.grid.forEach((row,y) => row.forEach((duck,x) => {
+      if (!duck) removed.push(y * board.cols + x);
+    }));
+    save.nest = {level: board.level, hearts, bumps, removed}; store();
+  }
+
+  function loseHeart() {
+    hearts--; bumps++; hud(); checkpoint();
+    if (hearts === 0) showLoss();
+  }
+
+  function showLoss(message = 'เริ่มด่านเดิมใหม่ หรือรับ 2 หัวใจเพื่อเล่นต่อ') {
+    dialog('หัวใจหมด', null, message, 'เริ่มด่านนี้ใหม่', () => start(board.level));
+    $('dlgSound').hidden = true;
+    $('reward').hidden = false; $('reward').disabled = false;
+    $('reward').textContent = 'ดูวิดีโอ  +2 ♥';
+  }
+
+  $('reward').onclick = () => {
+    if (hearts || pendingReward) return;
+    const ads = window.PotDuckAds;
+    if (!ads || !ads.showRewarded) { showLoss('อัปเดตแอปเป็นรุ่น 0.7-test ขึ้นไปเพื่อดูวิดีโอ'); return; }
+    pendingReward = ++rewardRequest;
+    $('reward').disabled = true; $('dlgMain').disabled = true; $('toModes').disabled = true;
+    $('dlgBody').textContent = 'กำลังเปิดวิดีโอ…';
+    try { ads.showRewarded(pendingReward); } catch (e) { window.__potduckRewardDone(pendingReward, 0); }
+  };
+
+  window.__potduckRewardDone = (request, status) => {
+    if (!pendingReward || request !== pendingReward) return;
+    pendingReward = 0; $('dlgMain').disabled = false; $('toModes').disabled = false;
+    if (status !== 2) {
+      showLoss(status === 1 ? 'ดูวิดีโอจนจบเพื่อรับหัวใจ' : 'วิดีโอยังไม่พร้อม ลองอีกครั้งหรือเริ่มด่านใหม่');
+      return;
+    }
+    hearts = 2; hud(); checkpoint(); $('overlay').hidden = true;
+  };
+
   function tap(x, y) {
+    if (!$('modeHome').hidden || !$('iqPage').hidden || !$('overlay').hidden || !hearts) return;
     if (tut) {
       if (tut.step !== 1) { tutorialNext(); return; }
       if (x !== tut.x || y !== tut.y) return;
@@ -104,26 +160,26 @@
     effects.push({ kind: 'ripple', x, y, t: 0 });
     if (duck.mascot && R.ducklingsLeft(board) > 0) {
       sfx.wait(); say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
-      return;
+      loseHeart(); return;
     }
     const block = R.blocker(board, x, y);
     if (block) {
-      bumps++; sfx.quack(); say(x, y, 'ก้าบ!');
+      sfx.quack(); say(x, y, 'ก้าบ!');
       effects.push({ kind: 'bump', x, y, t: 0 }, { kind: 'shake', x: block[0], y: block[1], t: 0 });
-      hud(); return;
+      loseHeart(); return;
     }
     board.grid[y][x] = null;
     leaving.push({ duck, x, y, d: 0, age: 0 });
     sfx.out(); hud();
     if (tut) tutorialNext();
-    if (duck.mascot) done = true;
+    if (duck.mascot) done = true; else checkpoint();
   }
   function say(x, y, text) { effects.push({ kind: 'say', x, y, text, t: 0 }); }
 
   function win() {
     const level = board.level, s = R.stars(bumps);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
-    save.level = level + 1; store(); sfx.win();
+    delete save.nest; save.level = level + 1; store(); sfx.win();
     dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level)), true);
   }
 
@@ -144,6 +200,7 @@
   // ---------- dialog ----------
   let onMain = null;
   function dialog(title, starCount, body, mainText, action, bowing) {
+    $('reward').hidden = true; $('toModes').hidden = !!bowing;
     $('overlay').classList.toggle('victory', !!bowing);
     $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
@@ -159,12 +216,21 @@
     const total = Object.values(save.stars).reduce((a, b) => a + b, 0);
     dialog('พักก่อน', null, 'ดาวที่สะสมได้ทั้งหมด ★ ' + total, 'เล่นต่อ', null);
   }
+  function home() {
+    $('overlay').hidden = true; $('modeHome').hidden = false;
+    $('nestLevel').textContent = 'เล่นต่อด่าน ' + board.level;
+  }
+  $('toModes').onclick = home;
+  $('playNest').onclick = () => {
+    $('modeHome').hidden = true;
+    if (hearts === 0) showLoss();
+  };
   $('menu').onclick = menu;
   $('restart').onclick = () => start(board.level);
   // TODO(ads): show a rewarded ad before giving the hint.
   $('hint').onclick = () => { if (!done) { const f = R.freeDuck(board); if (f) hint = { x: f[0], y: f[1], t: 0 }; } };
   window.addEventListener('gamebackground', store);
-  document.addEventListener('pointerdown', e => { if (tut && tut.step !== 1 && e.target !== canvas) tutorialNext(); });
+  document.addEventListener('pointerdown', e => { if ($('modeHome').hidden && $('iqPage').hidden && $('overlay').hidden && tut && tut.step !== 1 && e.target !== canvas) tutorialNext(); });
 
   // ---------- layout & input ----------
   function layout() {
@@ -346,6 +412,7 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (!$('modeHome').hidden || !$('iqPage').hidden) { requestAnimationFrame(frame); return; }
     const far = Math.max(board.cols, board.rows) + 2;
     for (const l of leaving) {
       l.age += dt;
@@ -362,7 +429,7 @@
     requestAnimationFrame(frame);
   }
 
-  start(save.level);
+  start(save.level, true); home();
   requestAnimationFrame(frame);
   document.body.dataset.ready = '1';
   fetch('patch.json', { cache: 'no-store' }).then(r => r.json()).then(j => { $('ver').textContent = 'แพตช์ ' + j.revision; }).catch(() => {});

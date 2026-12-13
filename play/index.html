@@ -8,7 +8,7 @@
 <p id="tip">แตะลูกเป็ด มันจะเดินไปทางที่หันหน้า · ถ้ามีตัวขวาง จะเดินไม่ได้</p>
 <main><canvas id="board" aria-label="รังลูกเป็ด"></canvas><div id="coach" hidden></div></main>
 <footer>
-  <div class="bumps"><span>ชน</span><b id="bumps">0</b><i id="starsNow">★★★</i></div>
+  <div class="bumps"><b id="hearts" aria-live="polite">♥♥♥</b><i id="starsNow">★★★</i></div>
   <button id="hint" class="pill">💡 คำใบ้</button>
   <button id="restart" class="pill">↺ เริ่มใหม่</button>
 </footer>
@@ -17,6 +17,17 @@
 <div id="overlay" hidden><section role="dialog" aria-labelledby="dlgTitle" aria-modal="true">
   <img id="wai" src="pot-duck-wai.webp" alt="เป็ดหัวหม้อยกปีกไหว้" hidden><h2 id="dlgTitle"></h2><div id="dlgStars"></div><p id="dlgBody"></p>
   <button id="dlgMain" class="big"></button><button id="dlgSound" class="pill"></button>
-  <small id="ver"></small>
+  <button id="reward" class="pill" hidden></button><button id="toModes" class="pill" hidden>เลือกโหมด</button><small id="ver"></small>
 </section></div>
-<script src="defense.js"></script><script src="game.js"></script></body></html>
+<div id="modeHome" class="fullPage"><div class="modeContent">
+  <img class="homeDuck" src="pot-duck-wai.webp" alt=""><h1>เป็ดหัวหม้อ</h1>
+  <button class="modeCard" id="playNest"><strong>พาเป็ดออกจากคอก</strong><small id="nestLevel"></small></button>
+  <button class="modeCard iqCard" id="playIQ"><strong>ท้าทายไอคิว</strong><small>9 ข้อ · จำนวน ทิศทาง และตรรกะ</small></button>
+</div></div>
+<div id="iqPage" class="fullPage" hidden><div class="iqContent">
+  <button class="quiet" id="iqBack">‹ เลือกโหมด</button><h1>ท้าทายไอคิว</h1>
+  <p id="iqProgress"></p><progress id="iqBar" max="9" value="0"></progress>
+  <h2 id="iqPrompt"></h2><div id="iqClue"></div><div id="iqChoices"></div>
+  <p id="iqFeedback" role="status"></p><button id="iqNext" class="big" hidden></button>
+</div></div>
+<script src="iq.js"></script><script src="defense.js"></script><script src="game.js"></script></body></html>

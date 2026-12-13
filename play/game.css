@@ -50,3 +50,25 @@ body[data-pond=lantern]{background-image:url(pond-lantern.webp);background-color
 .title{background:#123c40c9;border-radius:16px;padding:5px 15px;color:#fff9e4}
 #tip{align-self:center;background:#103d41df;border-radius:14px;padding:3px 10px}
 .count,.bumps,.round{background:#fff6dcf2}
+
+[hidden]{display:none!important}
+#hearts{color:#b72753;white-space:nowrap;letter-spacing:.03em}
+.bumps{min-width:0;flex-wrap:wrap;justify-content:center;gap:2px 6px}
+.bumps i{margin:0;font-size:12px}
+.fullPage{position:fixed;inset:0;z-index:12;overflow:auto;display:flex;padding:20px;background:linear-gradient(#112f33a6,#12343be8),url(pond-lotus.webp) center/cover}
+.modeContent,.iqContent{margin:auto;width:min(100%,390px);color:#fff7de}
+.modeContent{text-align:center}
+.homeDuck{width:min(48vw,190px);height:min(28vh,190px);object-fit:contain}
+.fullPage h1{font-size:clamp(28px,8vw,38px);margin:5px 0 22px}
+.modeCard{width:100%;display:block;margin:12px 0;border:0;border-radius:20px;padding:16px 20px;text-align:start;color:#254331;background:#ffdf89;box-shadow:0 4px #b98a42;font:inherit}
+.modeCard strong,.modeCard small{display:block}.modeCard strong{font-size:21px}.modeCard small{margin-top:2px}
+.iqCard{background:#e6dfef;box-shadow:0 4px #a190ab;color:#3c3050}
+#iqPage{background:linear-gradient(#162934d9,#0b2737f5),url(pond-lantern.webp) center/cover}
+.quiet{background:#ffffff18;color:#fff9e7;border:1px solid #ffffff4a;border-radius:20px;padding:9px 16px;font:inherit}
+.iqContent h1{margin:14px 0 4px}.iqContent p{margin:8px 0}.iqContent progress{width:100%;accent-color:#ffce64}
+#iqPrompt{font-size:22px;margin:20px 0 10px}
+#iqClue{white-space:pre-line;border-radius:18px;background:#ffffff12;padding:16px;font-size:clamp(17px,5vw,23px);line-height:1.5}
+#iqChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#iqChoices button{background:#fff2ce;color:#243d3e;border:0;border-radius:13px;font:600 20px system-ui;padding:12px}
+#iqChoices button.correct{background:#b2e4ac}#iqChoices button.miss{background:#f2b7ad}
+#iqNext{width:100%;margin-top:8px}

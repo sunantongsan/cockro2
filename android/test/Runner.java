@@ -14,7 +14,7 @@ public final class Runner extends Instrumentation {
         // Waits for the duck puzzle, then (online only) walks one free duckling out of the nest.
         return "(function(){if(!window.PotDuck||document.body.dataset.ready!=='1')return 'loading';"
             + "const ver=document.getElementById('ver').textContent;if(!ver)return 'version';"
-            + (offline ? "" : "const b=PotDuck.board,f=DuckRules.freeDuck(b);const n=DuckRules.ducklingsLeft(b);if(f&&n>0&&!window.__tapped){window.__tapped=n;PotDuck.tap(f[0],f[1]);}"
+            + (offline ? "" : "if(!document.getElementById('modeHome').hidden) document.getElementById('playNest').click();const b=PotDuck.board,f=DuckRules.freeDuck(b);const n=DuckRules.ducklingsLeft(b);if(f&&n>0&&!window.__tapped){window.__tapped=n;PotDuck.tap(f[0],f[1]);}"
                 + "if(window.__tapped&&DuckRules.ducklingsLeft(b)!==window.__tapped-1)return 'tap failed';")
             + "return ver+'|ducks';})()";
     }
