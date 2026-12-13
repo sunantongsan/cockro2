@@ -7,7 +7,7 @@ bt="$sdk/build-tools/35.0.0"
 platform="$sdk/platforms/android-35/android.jar"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-mkdir -p "$out/assets/art" "$out/classes" "$out/dex" android/out
+mkdir -p "$out/classes" "$out/dex" android/out
 python3 - "$out/assets" <<'PYTHON'
 import hashlib, json, shutil, sys
 from pathlib import Path
@@ -21,7 +21,6 @@ for f in meta["files"]:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
 shutil.copy("play/patch.json", dest)
-shutil.copy("android/legacy-storage.html", dest)
 PYTHON
 "$bt/aapt2" compile --dir android/res -o "$out/res.zip"
 "$bt/aapt2" link --manifest android/AndroidManifest.xml -I "$platform" -A "$out/assets" -o "$out/raw.apk" "$out/res.zip"
@@ -35,6 +34,6 @@ mkdir -p "$(dirname "$key")"
 if [[ ! -e "$key" ]]; then
   keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias joi-test -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Joi Android Test"
 fi
-"$bt/apksigner" sign --ks "$key" --ks-key-alias joi-test --ks-pass pass:android --key-pass pass:android --out android/out/Joi-Rift-Defense.apk "$out/aligned.apk"
-"$bt/apksigner" verify --verbose android/out/Joi-Rift-Defense.apk
-"$bt/aapt" dump badging android/out/Joi-Rift-Defense.apk | sed -n '1,8p'
+"$bt/apksigner" sign --ks "$key" --ks-key-alias joi-test --ks-pass pass:android --key-pass pass:android --out android/out/PotDuck.apk "$out/aligned.apk"
+"$bt/apksigner" verify --verbose android/out/PotDuck.apk
+"$bt/aapt" dump badging android/out/PotDuck.apk | sed -n '1,8p'

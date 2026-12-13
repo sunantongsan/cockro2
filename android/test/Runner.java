@@ -11,14 +11,12 @@ public final class Runner extends Instrumentation {
     private String revision;
     private boolean offline;
     private String probe() {
-        return "(function(){const action=document.getElementById('lessonAction');"
-            + "if(!action||!action.textContent)return 'loading';"
-            + "const title=document.getElementById('lessonTitle').textContent;"
-            + "const wallet=document.getElementById('wallet').textContent;"
-            + (offline ? "" : "if(!action.disabled&&(title==='กั้นทางเข้าบ้านจ่อย'||title==='ติดป้อมบนกำแพง')){action.click();return 'building'}")
-            + "if(title!=='เตรียมรับฝูงแรก'||wallet!=='86')return title+' '+wallet;"
-            + "document.getElementById('pause').click();"
-            + "return document.getElementById('dialogTag').textContent+'|'+action.textContent+'|'+wallet;})()";
+        // Waits for the duck puzzle, then (online only) walks one free duckling out of the nest.
+        return "(function(){if(!window.PotDuck||document.body.dataset.ready!=='1')return 'loading';"
+            + "const ver=document.getElementById('ver').textContent;if(!ver)return 'version';"
+            + (offline ? "" : "const b=PotDuck.board,f=DuckRules.freeDuck(b);const n=DuckRules.ducklingsLeft(b);if(f&&n>0&&!window.__tapped){window.__tapped=n;PotDuck.tap(f[0],f[1]);}"
+                + "if(window.__tapped&&DuckRules.ducklingsLeft(b)!==window.__tapped-1)return 'tap failed';")
+            + "return ver+'|ducks';})()";
     }
     public void onCreate(Bundle args) {super.onCreate(args); revision=args.getString("revision"); offline="offline".equals(args.getString("mode")); start();}
     private WebView web(View v) {
@@ -41,7 +39,7 @@ public final class Runner extends Instrumentation {
                     w.evaluateJavascript(probe(),value->result.offer(value==null?"null":value));
                 });
                 last=result.poll(2,TimeUnit.SECONDS);
-                if(last!=null && last.contains("แพตช์ "+revision+"|เริ่มรับฝูงมด|86")){
+                if(last!=null && last.contains("แพตช์ "+revision+"|ducks")){
                     output.putString("result","PATCH_OK "+revision+" "+last); finish(Activity.RESULT_OK,output);return;
                 }
             }

@@ -1,56 +1,26 @@
 {
-  "revision": 4,
+  "revision": 5,
   "minEngine": 2,
   "files": [
     {
       "path": "index.html",
-      "bytes": 2492,
-      "sha256": "f2143957b852ac1500d9fc36b93fa979c112d44093becaad05929cdc51bd92aa"
+      "bytes": 1457,
+      "sha256": "31984cf942385b8d803629b4186041f18dbd159df1faec57918174beaa0b0cf7"
     },
     {
       "path": "game.css",
-      "bytes": 10319,
-      "sha256": "e3864ab6b9ff586f84ac07f842d9fabf82454b66fbf6b9409d9bf6fa45f8743b"
+      "bytes": 2264,
+      "sha256": "61ecc2aaa83379aa5f9b6878b2195fc96988251aadac62d1d2664700f4cf4234"
     },
     {
       "path": "game.js",
-      "bytes": 25357,
-      "sha256": "d379dd49edbf1b3509d3ad3788ec3178e7a8d649665561be3d719f6795764d93"
+      "bytes": 10964,
+      "sha256": "ca192fe84f8f05cec2ad89fa0fd5f4f69b8f1b9d3dacee01cb0aa93b4a31eee3"
     },
     {
       "path": "defense.js",
-      "bytes": 8196,
-      "sha256": "55c9189a8fd26e168523d85ccb9e2b40f8fcb444d858cd2492cf32ca5641b9e5"
-    },
-    {
-      "path": "art/frontier.webp",
-      "bytes": 584562,
-      "sha256": "a6e29c6ad1d49193377908e39f22186adeda2611bc70c05ecd9a8142e481066f"
-    },
-    {
-      "path": "art/frontier-joi.webp",
-      "bytes": 7352,
-      "sha256": "14aa64e61b7c301c8981c285667df851b39b8c931c04d91bcdbec8aaab365597"
-    },
-    {
-      "path": "art/frontier-cast.webp",
-      "bytes": 148682,
-      "sha256": "4505d447f9cf325100e39ee0f1172d8085b24413a24013fffeb47ca948128be3"
-    },
-    {
-      "path": "art/frontier-defense.webp",
-      "bytes": 158572,
-      "sha256": "73bb42ac08e75c3cb5a43c7e4ad1672d4e51d2f4c6c805035d06cebb7b1660ec"
-    },
-    {
-      "path": "art/desert-ground.webp",
-      "bytes": 226448,
-      "sha256": "7e5a39509560fe12eff480a2d291dcc69f338a5ba92871a8e0d9bbd34416fa7d"
-    },
-    {
-      "path": "art/homestead-defense.webp",
-      "bytes": 109318,
-      "sha256": "05a03b0ef21b6802495209d4d464ff314acb49432390620ac80ec2ba276f121d"
+      "bytes": 3363,
+      "sha256": "742bb4335842565f6eb091cb4136492e159eb57065ecbc46094a100e426d734f"
     }
   ]
 }

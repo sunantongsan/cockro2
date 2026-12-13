@@ -5,10 +5,8 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "play"
-paths = ["index.html", "game.css", "game.js", "defense.js",
-         "art/frontier.webp", "art/frontier-joi.webp", "art/frontier-cast.webp",
-         "art/frontier-defense.webp",
-         "art/desert-ground.webp", "art/homestead-defense.webp"]
+# The installed Android shell requires these four entry files in every patch.
+paths = ["index.html", "game.css", "game.js", "defense.js"]
 files = []
 for path in paths:
     data = (root / path).read_bytes()

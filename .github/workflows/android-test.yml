@@ -1,4 +1,4 @@
-name: Joi Android test APK
+name: PotDuck Android test APK
 on:
   workflow_dispatch:
   push:
@@ -29,8 +29,8 @@ jobs:
       - run: bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Joi-Rift-Defense-Android
-          path: android/out/Joi-Rift-Defense.apk
+          name: PotDuck-Android
+          path: android/out/PotDuck.apk
   android-smoke:
     needs: apk
     runs-on: ubuntu-latest
@@ -46,7 +46,7 @@ jobs:
           fail-on-cache-miss: true
       - uses: actions/download-artifact@v4
         with:
-          name: Joi-Rift-Defense-Android
+          name: PotDuck-Android
           path: android/out
       - name: Use the APK shipped with the current native engine when testing later content
         env:
@@ -57,10 +57,10 @@ jobs:
             run=$(gh run list --workflow android-test.yml --commit "$engine" --json databaseId --jq '.[0].databaseId // empty')
             if [[ -n "$run" ]]; then
               mkdir -p /tmp/joi-original
-              if gh run download "$run" -n Joi-Rift-Defense-Android -D /tmp/joi-original; then cp /tmp/joi-original/*.apk android/out/Joi-Rift-Defense.apk; fi
+              if gh run download "$run" -n PotDuck-Android -D /tmp/joi-original; then cp /tmp/joi-original/*.apk android/out/PotDuck.apk; fi
             fi
           fi
-          unzip -p android/out/Joi-Rift-Defense.apk assets/patch.json | jq '{bundledRevision:.revision}'
+          unzip -p android/out/PotDuck.apk assets/patch.json | jq '{bundledRevision:.revision}'
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

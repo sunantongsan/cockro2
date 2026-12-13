@@ -12,7 +12,7 @@ jar cf "$work/tests.jar" -C "$work/classes" .
 (cd "$work/dex" && zip -q -0 "$work/harness.apk" classes.dex)
 "$bt/zipalign" -f -p 4 "$work/harness.apk" "$work/aligned.apk"
 "$bt/apksigner" sign --ks "$HOME/.android/joi-test.jks" --ks-key-alias joi-test --ks-pass pass:android --key-pass pass:android --out "$work/smoke.apk" "$work/aligned.apk"
-adb install -r android/out/Joi-Rift-Defense.apk
+adb install -r android/out/PotDuck.apk
 adb install -r "$work/smoke.apk"
 latest=$(curl -fsS "https://raw.githubusercontent.com/sunantongsan/cockro2/main/play/patch.json?time=$(date +%s)" | jq -r .revision)
 launch(){
