@@ -1,0 +1,25 @@
+plugins {
+    id 'com.android.application' version '8.10.1'
+}
+
+android {
+    namespace 'dev.joi.rift.test'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.joi.rift.test'
+        minSdk 24
+        targetSdk 35
+        versionCode 5
+        versionName '0.5-test'
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = ['src']
+        res.srcDirs = ['res']
+        assets.srcDirs = [layout.buildDirectory.dir('gameAssets').get().asFile]
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:24.5.0'
+}

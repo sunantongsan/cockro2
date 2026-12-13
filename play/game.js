@@ -115,59 +115,28 @@
     const level = board.level, s = R.stars(bumps);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
     save.level = level + 1; store(); sfx.win();
-    dialog('ยินดีด้วย! ผ่านด่าน ' + level, s,
-      'เป็ดหัวหม้อขอบคุณที่ช่วยพาลูก ๆ ลงบ่อ 🙏\n' + (bumps === 0 ? 'ไม่ชนเลยสักครั้ง เก่งมาก!' : 'ชน ' + bumps + ' ครั้ง · เล่นใหม่ให้ได้ 3 ดาวก็ได้นะ'),
-      'ด่านต่อไป ▶', () => adThen(() => start(save.level)), true);
+    dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level)), true);
   }
 
-  // ---------- interstitial ad before the next level ----------
-  // The Android shell exposes window.PotDuckAds once the AdMob SDK is in it; without it the game goes straight on.
   function adThen(next) {
     const ads = window.PotDuckAds;
     if (!ads || !ads.showInterstitial) { next(); return; }
-    let finished = false;
-    const finish = () => { if (finished) return; finished = true; $('ad').hidden = true; next(); };
-    window.__potduckAdDone = finish;
     $('ad').hidden = false;
-    setTimeout(finish, 20000);
+    const finish = () => {
+      if (window.__potduckAdDone !== finish) return;
+      window.__potduckAdDone = null;
+      $('ad').hidden = true;
+      next();
+    };
+    window.__potduckAdDone = finish;
     try { ads.showInterstitial(); } catch (e) { finish(); }
   }
-
-  // ---------- the pot-head duck bowing with a wai ----------
-  const wai = $('wai'), wctx = wai.getContext('2d');
-  function drawWai(t) {
-    const c = wctx, e = (x, y, rx, ry, fill, stroke, lw) => {
-      c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-      if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 4; c.stroke(); }
-    };
-    const ph = t % 2.4, bow = ph < 1.4 ? Math.sin(Math.PI * ph / 1.4) : 0;
-    c.clearRect(0, 0, 440, 380);
-    e(220, 352, 120, 18, 'rgba(0,0,0,.12)');
-    e(176, 345, 30, 12, '#ff8a1f'); e(264, 345, 30, 12, '#ff8a1f');
-    e(220, 272, 108, 86, '#fff', '#b9c3c9', 5);
-    c.save(); c.translate(220, 215); c.scale(1, 1 - bow * 0.1); c.translate(0, bow * 34); c.translate(-220, -215);
-    e(220, 155, 72, 70, '#fff', '#b9c3c9', 5);
-    c.lineWidth = 6; c.strokeStyle = '#333'; c.lineCap = 'round';
-    for (const x of [192, 248]) { c.beginPath(); c.arc(x, 160, 12, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-    e(176, 182, 14, 8, 'rgba(255,140,160,.5)'); e(264, 182, 14, 8, 'rgba(255,140,160,.5)');
-    e(220, 190, 28, 15, '#ff8a1f', '#d2600a', 3);
-    c.fillStyle = '#8a99a1'; c.fillRect(146, 64, 148, 42);
-    e(220, 106, 74, 12, '#6f7d84'); e(136, 82, 16, 10, '#5d6b73'); e(304, 82, 16, 10, '#5d6b73');
-    e(220, 64, 80, 15, '#a9b6bd', '#4f5c63', 4);
-    c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(168, 72, 14, 30);
-    c.restore();
-    // wings pressed together in a wai, in front of the chest, rising a little as it bows
-    const hy = 238 + bow * 18;
-    c.save(); c.translate(208, hy); c.rotate(0.22); e(0, 0, 20, 52, '#fff', '#b9c3c9', 4); c.restore();
-    c.save(); c.translate(232, hy); c.rotate(-0.22); e(0, 0, 20, 52, '#fff', '#b9c3c9', 4); c.restore();
-  }
-  function waiLoop(now) { if ($('overlay').hidden || wai.hidden) return; drawWai(now / 1000); requestAnimationFrame(waiLoop); }
 
   // ---------- dialog ----------
   let onMain = null;
   function dialog(title, starCount, body, mainText, action, bowing) {
-    wai.hidden = !bowing; $('dlgSound').hidden = !!bowing;
-    if (bowing) requestAnimationFrame(waiLoop);
+    $('overlay').classList.toggle('victory', !!bowing);
+    $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
     $('dlgBody').textContent = body;
@@ -175,7 +144,7 @@
     $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
     $('overlay').hidden = false;
   }
-  $('dlgMain').onclick = () => { $('overlay').hidden = true; if (onMain) onMain(); };
+  $('dlgMain').onclick = () => { $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); };
   $('dlgSound').onclick = () => { save.sound = !save.sound; store(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
   function menu() {
     const total = Object.values(save.stars).reduce((a, b) => a + b, 0);

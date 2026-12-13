@@ -1,21 +1,21 @@
 {
-  "revision": 7,
+  "revision": 8,
   "minEngine": 2,
   "files": [
     {
       "path": "index.html",
-      "bytes": 1695,
-      "sha256": "dbb648f27426878f2bdaa27a2a044020002821210aaec5abace21310035556be"
+      "bytes": 1748,
+      "sha256": "de501371691794927afc79cf705be6f94023cbef175554531a3e70bf2ef37621"
     },
     {
       "path": "game.css",
-      "bytes": 3106,
-      "sha256": "482a0868a15b65b5081be4023d35fb524b3a147023261346bc623b469f129f7c"
+      "bytes": 3946,
+      "sha256": "20a0a5f9d3ba771ae3c8044277147b452d09dfc6c9aef8bf3da6950b24be178a"
     },
     {
       "path": "game.js",
-      "bytes": 18268,
-      "sha256": "9eadced73e6004404de96561f336f15500eaa17384d3c4a5680542ad82bb5c14"
+      "bytes": 15869,
+      "sha256": "9d1128f48b7aea9ba76e133cfe0936650c00515219b56375d46baca2bb1838d6"
     },
     {
       "path": "defense.js",
@@ -26,6 +26,11 @@
       "path": "ducks.webp",
       "bytes": 74332,
       "sha256": "87753aae82ce1aeb62b8a7fe2ca9dc14530d29fae3af823dd6b4e21a94bc5bc6"
+    },
+    {
+      "path": "pot-duck-wai.webp",
+      "bytes": 59726,
+      "sha256": "65a3dfa2bd6a7227dcbc32b4d829aad4bb25432fe1b71f0c24c98c5604d7bdcd"
     }
   ]
 }

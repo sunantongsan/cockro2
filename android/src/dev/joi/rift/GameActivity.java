@@ -2,6 +2,7 @@ package dev.joi.rift;
 
 import android.app.Activity;
 import android.os.Bundle;
+import com.google.android.gms.ads.MobileAds;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -20,6 +21,7 @@ public final class GameActivity extends Activity {
     private static final Object PATCH_LOCK=new Object();
     private PatchStore patches;
     private WebView game;
+    private TestLevelAds levelAds;
     private TextView status,version;
     private ProgressBar bar;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -42,6 +44,8 @@ public final class GameActivity extends Activity {
         status=label("กำลังตรวจสอบแพตช์…",15);status.setPadding(0,dp(10),0,dp(6));panel.addView(status);
         bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
         welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(welcome);
+        levelAds = new TestLevelAds(this);
+        MobileAds.initialize(this, result -> runOnUiThread(() -> levelAds.preload()));
         final long shown=System.currentTimeMillis();
         worker.execute(()->{
             String message;
@@ -85,9 +89,16 @@ public final class GameActivity extends Activity {
                 return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
             }
         });
+        game.addJavascriptInterface(levelAds, "PotDuckAds");
         setContentView(game);
         settings.setAllowFileAccess(false);game.loadUrl(ORIGIN+"index.html");
     }
+    void finishLevelAd() {
+        if (game != null && !isDestroyed()) {
+            game.evaluateJavascript("if(window.__potduckAdDone) window.__potduckAdDone()", null);
+        }
+    }
+
     private WebResourceResponse page(String mime,InputStream data){
         return new WebResourceResponse(mime,"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),data);
     }

@@ -25,10 +25,20 @@ footer{display:flex;align-items:center;gap:8px;padding:8px 0 14px}
 #ver{color:#a99;font-size:11px}
 #coach{position:absolute;left:8px;right:8px;background:#fffbea;border-radius:16px;padding:12px 14px;font-size:16px;text-align:center;box-shadow:0 4px 0 #0003;pointer-events:none;line-height:1.4}
 #coach[hidden]{display:none}#coach small{display:block;color:#8a7a5a;font-size:12px;margin-top:4px}
-#wai{align-self:center;width:220px;height:190px;margin:-8px 0 -6px}#wai[hidden]{display:none}
+#wai{align-self:center;object-fit:contain;width:min(70vw,320px);height:min(42vh,320px);transform-origin:50% 90%;animation:wai-bow 2.6s ease-in-out infinite}#wai[hidden]{display:none}
 #ad{position:fixed;inset:0;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 #ad[hidden]{display:none}#ad small{opacity:.6}
 #dlgBody{white-space:pre-line}
 #shade{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}#shade[hidden]{display:none}
 #coach{z-index:6}#overlay,#ad{z-index:10}
 body.tutorial header,body.tutorial footer{pointer-events:none}
+
+#overlay.victory{background:radial-gradient(ellipse at 50% 40%,rgba(30,53,61,.96),rgba(6,16,24,.97) 76%);overflow:auto}
+#overlay.victory section{background:transparent;box-shadow:none;border-radius:0;padding:0;align-items:center;gap:8px;color:#fff9e7;margin:auto}
+.victory #dlgTitle{font-size:clamp(26px,6vw,36px);line-height:1.3}
+.victory #dlgStars{color:#ffc65b;font-size:36px;line-height:1.2;letter-spacing:5px}
+.victory #dlgStars .off{color:#59636a}
+.victory #dlgMain{width:min(240px,85%);margin:14px 0 5px;border-radius:28px;background:#ffbe4c}
+.victory #ver,.victory #dlgBody{display:none}
+@keyframes wai-bow{0%,55%,100%{transform:none}25%{transform:translateY(4px) scale(.99,.965)}}
+@media(prefers-reduced-motion:reduce){#wai{animation:none}}
