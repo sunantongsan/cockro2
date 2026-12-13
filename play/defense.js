@@ -1,0 +1,115 @@
+'use strict';
+const RiftDefense=(()=>{
+  const width=660,height=720,base={x:330,y:360};
+  const pads=Array.from({length:8},(_,i)=>({x:330+Math.sin(i*Math.PI/4)*144,y:360-Math.cos(i*Math.PI/4)*131}));
+  const kits=[
+    {name:'พัลส์',desc:'ยิงถี่ทีละตัว',color:'#60eff2',cost:30,range:186,power:8,delay:.36},
+    {name:'อาร์ก',desc:'สายฟ้าชิ่ง 3 ตัว',color:'#d8a0ff',cost:42,range:171,power:10,delay:.86},
+    {name:'โนวา',desc:'ระเบิดพลังวงกว้าง',color:'#ffc469',cost:50,range:210,power:24,delay:1.46}
+  ];
+  const waves=8, maxHP=100, names=['เหนือ','ตะวันออก','ใต้','ตะวันตก'];
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const bound=(v,a,b)=>Math.max(a,Math.min(v,b));
+  function fresh(){return {version:1,phase:'prep',wave:0,hp:maxHP,scrap:80,baseLevel:1,gunLevel:1,kills:0,hero:{x:330,y:414,target:null,face:1,cool:0},towers:pads.map(()=>null),enemies:[],spawned:0,count:0,spawnIn:0,id:0,order:null,clock:0}}
+  const total=w=>8+w*3;
+  const upgrade=t=>Math.ceil(kits[t.type].cost*(.58+t.level*.30));
+  const nextSide=(s,n)=>(n+Math.max(0,s.wave-1))%4;
+  function begin(s){
+    if(s.phase!=='prep'||s.order)return false;
+    s.phase='wave';s.wave++;s.spawned=0;s.count=total(s.wave);s.spawnIn=.12;
+    return true;
+  }
+  function move(s,x,y){
+    if(s.phase==='lost'||s.phase==='won')return;
+    s.hero.target={x:bound(x,10,width-10),y:bound(y,10,height-10)};s.order=null;
+  }
+  function estimate(s,pad,type){
+    const t=s.towers[pad];if(!pads[pad]||!kits[type])return {why:'เลือกแท่นก่อน'};
+    if(t&&t.level>=4)return {why:'ถึงระดับสูงสุดแล้ว'};
+    const price=t?upgrade(t):kits[type].cost;
+    return {price,why:s.scrap<price?'เงินไม่พอ':''};
+  }
+  function order(s,pad,type){
+    if(!['prep','wave'].includes(s.phase))return 'การต่อสู้จบแล้ว';
+    const {why}=estimate(s,pad,type);if(why)return why;
+    const p=pads[pad];move(s,p.x,p.y+12);s.order={pad,type,time:0};return '';
+  }
+  function deploy(s,dt,events){
+    const job=s.order;if(!job||dist(s.hero,pads[job.pad])>25)return;
+    job.time+=dt;if(job.time<.55)return;
+    const t=s.towers[job.pad],{price,why}=estimate(s,job.pad,job.type);s.order=null;
+    if(why)return;
+    s.scrap-=price;
+    if(t)t.level++;else s.towers[job.pad]={type:job.type,level:1,cool:0};
+    events.push({kind:'build',pad:job.pad});
+  }
+  function spawn(s,rng){
+    const n=s.spawned++,side=nextSide(s,n),off=(rng()-.5)*328,outs=[{x:330+off,y:-8},{x:668,y:360+off},{x:330+off,y:728},{x:-8,y:360+off}];
+    const boss=s.wave===waves&&n===s.count-1;
+    const type=boss?2:(s.wave>=2&&n%5===3?2:n%3===2?1:0);
+    const hp=Math.round(([14,10,42][type]+(s.wave-1)*[5,4,11][type])*(boss?2.7:1));
+    s.enemies.push({...outs[side],id:++s.id,type,boss,hp,max:hp,speed:([35,54,26][type]+s.wave*1.8)*(boss?.7:1),seed:rng()*6.28,angle:0,flash:0});
+  }
+  function closest(list,p,range,exclude){
+    let target=null,distance=range;
+    for(const e of list){if(e.hp<=0||exclude?.has(e.id))continue;const d=dist(e,p);if(d<distance){target=e;distance=d}}
+    return target;
+  }
+  function shoot(s,p,type,level,events){
+    const hero=type===-1,k=hero?{range:112,power:7}:kits[type],target=closest(s.enemies,p,k.range+9*(level-1));
+    if(!target)return false;
+    const power=k.power*(1+.56*(level-1));
+    const hit=(from,e,amount)=>{e.hp-=amount;e.flash=.13;events.push({kind:'shot',type,x:from.x,y:from.y,tx:e.x,ty:e.y})};
+    hit(p,target,power);
+    if(type===1){
+      const used=new Set([target.id]);let last=target;
+      for(let i=0;i<2;i++){const e=closest(s.enemies,last,87,used);if(!e)break;hit(last,e,power*.72);used.add(e.id);last=e}
+    }else if(type===2){
+      for(const e of s.enemies)if(e!==target&&dist(e,target)<64)e.hp-=power*.84;
+      events.push({kind:'blast',x:target.x,y:target.y});
+    }
+    return true;
+  }
+  function step(s,dt,rng=Math.random){
+    const ev=[];if(!['wave','prep'].includes(s.phase))return ev;
+    s.clock+=dt;const h=s.hero;
+    if(h.target){
+      const d=dist(h,h.target),stride=230*dt;
+      if(d<=stride){h.x=h.target.x;h.y=h.target.y;h.target=null}
+      else{const dx=h.target.x-h.x,dy=h.target.y-h.y;h.x+=dx/d*stride;h.y+=dy/d*stride;if(Math.abs(dx)>2)h.face=dx>0?1:-1}
+    }
+    deploy(s,dt,ev);
+    if(s.phase!=='wave')return ev;
+    s.spawnIn-=dt;
+    if(s.spawned<s.count&&s.spawnIn<=0){spawn(s,rng);s.spawnIn+=Math.max(.28,.89-s.wave*.055)}
+    for(let i=0;i<s.towers.length;i++){
+      const t=s.towers[i];if(!t)continue;t.cool=Math.max(0,t.cool-dt);
+      if(!t.cool&&shoot(s,pads[i],t.type,t.level,ev))t.cool=kits[t.type].delay/(1+.08*(t.level-1));
+    }
+    h.cool=Math.max(0,h.cool-dt);if(!h.cool&&shoot(s,h,-1,s.gunLevel,ev))h.cool=.5/(1+.1*(s.gunLevel-1));
+    for(const e of s.enemies){
+      if(e.hp<=0){
+        const value=e.boss?28:e.type===2?8:5;s.kills++;s.scrap+=value;ev.push({kind:'pop',x:e.x,y:e.y,type:e.type,value});continue;
+      }
+      e.flash=Math.max(0,e.flash-dt);const dx=base.x-e.x,dy=base.y-e.y;e.angle=Math.atan2(dy,dx)+Math.sin(s.clock*3+e.seed)*(e.type===1?.33:.1);
+      e.x+=Math.cos(e.angle)*e.speed*dt;e.y+=Math.sin(e.angle)*e.speed*dt;
+      if(dist(e,base)<31){s.hp=Math.max(0,s.hp-(e.boss?27:e.type===2?10:5));e.escaped=true;ev.push({kind:'breach',x:e.x,y:e.y})}
+    }
+    s.enemies=s.enemies.filter(e=>e.hp>0&&!e.escaped);
+    if(s.hp<=0){s.phase='lost';s.order=null;h.target=null;ev.push({kind:'end'});return ev}
+    if(s.spawned===s.count&&!s.enemies.length){
+      s.phase=s.wave===waves?'won':'prep';s.scrap+=14+s.wave*2;ev.push({kind:'clear',wave:s.wave});
+    }
+    return ev;
+  }
+  function shieldMax(s){return maxHP+35*(s.baseLevel-1)}
+  function improveCost(s,key){return key==='baseLevel'?32+18*s.baseLevel:24+15*s.gunLevel}
+  function improve(s,key){
+    if(!['prep','wave'].includes(s.phase)||!['baseLevel','gunLevel'].includes(key))return false;
+    const cost=improveCost(s,key);if(s[key]>=4||s.scrap<cost)return false;
+    s.scrap-=cost;s[key]++;if(key==='baseLevel')s.hp=Math.min(shieldMax(s),s.hp+60);
+    return true;
+  }
+  return {width,height,base,pads,kits,waves,maxHP,shieldMax,improveCost,improve,names,fresh,begin,step,move,order,estimate,upgrade,nextSide,total,dist};
+})();
+if(typeof module!=='undefined')module.exports=RiftDefense;

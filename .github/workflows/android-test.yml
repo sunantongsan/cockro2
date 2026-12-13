@@ -1,0 +1,29 @@
+name: Joi Android test APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['play/**', 'android/**', '.github/workflows/android-test.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/joi-test.jks
+          key: joi-private-test-signing-v1
+          enableCrossOsArchive: false
+      - run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Joi-Rift-Defense-Android
+          path: android/out/Joi-Rift-Defense.apk
