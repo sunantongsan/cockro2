@@ -684,10 +684,17 @@
     requestAnimationFrame(frame);
   }
 
-  start(save.level, true);
-  if (!hearts) showLoss();
-  requestAnimationFrame(frame);
-  document.body.dataset.ready = '1';
+  if (save.level > 1 || save.nest) $('enterNest').textContent = 'เล่นต่อ · ด่าน ' + save.level;
+  $('enterNest').onclick = () => {
+    if ($('welcome').hidden) return;
+    $('welcome').hidden = true;
+    document.body.classList.remove('atWelcome');
+    start(save.level, true);
+    if (!hearts) showLoss();
+    last = performance.now();
+    requestAnimationFrame(frame);
+    document.body.dataset.ready = '1';
+  };
   fetch('patch.json', { cache: 'no-store' }).then(r => r.json()).then(j => { $('ver').textContent = 'แพตช์ ' + j.revision; }).catch(() => {});
   window.PotDuck = { tap, get board() { return board; }, start, menu };
 })();

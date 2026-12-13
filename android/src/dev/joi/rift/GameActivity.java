@@ -32,21 +32,29 @@ public final class GameActivity extends Activity {
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(5894);
         FrameLayout welcome=new FrameLayout(this);
-        welcome.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff8fd8ef,0xff3fa7c9}));
-        ImageView duck=new ImageView(this);duck.setImageResource(getApplicationInfo().icon);
-        welcome.addView(duck,new FrameLayout.LayoutParams(dp(170),dp(170),Gravity.CENTER));
-        android.animation.ObjectAnimator bob=android.animation.ObjectAnimator.ofFloat(duck,"translationY",0f,-dp(14));
-        bob.setDuration(650);bob.setRepeatCount(-1);bob.setRepeatMode(android.animation.ValueAnimator.REVERSE);bob.start();
-        LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(24),dp(18),dp(24),dp(28));panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xee2d8bb0,0xff1f6a88}));
-        panel.addView(label("เป็ดหัวหม้อ",26));
+        welcome.setBackgroundColor(0xff074739);
+        ImageView art=new ImageView(this);
+        try(InputStream in=getAssets().open("welcome-pond.webp")){
+            art.setImageBitmap(BitmapFactory.decodeStream(in));
+        }catch(IOException ignored){}
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        welcome.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout title=new LinearLayout(this);title.setOrientation(LinearLayout.VERTICAL);
+        title.setPadding(0,dp(28),0,0);
+        TextView english=label("Pot Duck",48);
+        english.setTypeface(Typeface.SERIF,Typeface.BOLD);english.setTextColor(0xffffdf85);
+        english.setShadowLayer(dp(4),0,dp(3),0xff4a4223);title.addView(english);
+        TextView thai=label("เป็ดหัวหม้อ",28);thai.setTypeface(Typeface.DEFAULT_BOLD);
+        thai.setShadowLayer(dp(3),0,dp(2),0xff194535);title.addView(thai);
+        welcome.addView(title,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(32),dp(24),dp(32),dp(28));panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x0005322b,0xee05322b}));
         version=label("",13);version.setAlpha(0.8f);panel.addView(version);
         status=label("กำลังตรวจสอบแพตช์…",15);status.setPadding(0,dp(10),0,dp(6));panel.addView(status);
-        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
+        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffcf65));panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
         welcome.addView(panel,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(welcome);
         levelAds = new TestLevelAds(this);
         MobileAds.initialize(this, result -> runOnUiThread(() -> { levelAds.preload(); levelAds.hearts.preload(); }));
-        final long shown=System.currentTimeMillis();
         worker.execute(()->{
             String message;
             try{
@@ -63,9 +71,7 @@ public final class GameActivity extends Activity {
                 }
             }catch(Exception e){message="ออฟไลน์ · ใช้แพตช์ที่มีในเครื่อง";}
             final String ready=message;
-            // keep the patch screen up long enough to read
-            long wait=Math.max(600,1600-(System.currentTimeMillis()-shown));
-            runOnUiThread(()->{if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(100);status.setText(ready);status.postDelayed(()->{if(!isDestroyed()){bob.cancel();openGame();}},wait);});
+            runOnUiThread(()->{if(isDestroyed())return;bar.setIndeterminate(false);bar.setProgress(100);status.setText(ready);openGame();});
         });
     }
     private void openGame(){

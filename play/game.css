@@ -94,3 +94,25 @@ body[data-pond=lantern]{background-image:url(pond-lantern.webp);background-color
 .victory #dlgStars span:not(.off){text-shadow:0 0 16px #ffcd727a,0 2px 0 #9b612d}
 @keyframes pond-halo{from{opacity:.35;transform:translateX(-50%) rotate(-16deg) scale(.84)}to{opacity:1;transform:translateX(-50%) rotate(5deg)}}
 @media(prefers-reduced-motion:reduce){.victory section::before{animation:none}}
+
+.atWelcome > :not(#welcome){display:none!important}
+#welcome{
+  position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:max(6vh,env(safe-area-inset-top)) 16px max(7vh,env(safe-area-inset-bottom));
+  background:#074739 url(welcome-pond.webp) center center / cover no-repeat;text-align:center
+}
+#welcome h1{
+  margin:0;color:#fff3c8;font-size:clamp(28px,min(10vw,5.7vh),54px);font-weight:850;line-height:1.4;
+  text-shadow:0 3px 0 #244633,0 5px 13px #04342b
+}
+#welcome h1 span{
+  display:block;color:#ffdf85;font:bold clamp(42px,min(17vw,9.3vh),90px)/1.05 Georgia,serif;
+  letter-spacing:-.055em;text-shadow:0 2px 0 #ae6a30,0 4px 0 #694622,0 7px 16px #06382e
+}
+#enterNest{
+  min-height:52px;min-width:min(72vw,260px);border:2px solid #fff0a5;border-radius:32px;
+  background:linear-gradient(#ffde77,#ffb33e);color:#56340f;line-height:1.3;
+  font-family:inherit;font-size:21px;font-weight:750;box-shadow:0 4px 0 #9b612c,0 8px 20px #05352c99
+}
+#enterNest:active{transform:translateY(2px);box-shadow:0 2px 0 #9b612c}
+#enterNest:focus-visible{outline:3px solid white;outline-offset:4px}
