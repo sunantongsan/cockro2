@@ -11,6 +11,7 @@ const canvas=$('world'),g=canvas.getContext('2d'),field=canvas.parentElement;
 let paused=restored,selected=0,chosenPad=null,fx=[],prev=0,lastHud='',saveTime=0,clock=0;
 let layout={w:660,h:720,z:1,x:0,y:0},noticeUntil=0;
 const keys=new Set();
+const directions=['เหนือ','ตะวันออกเฉียงเหนือ','ตะวันออก','ตะวันออกเฉียงใต้','ใต้','ตะวันตกเฉียงใต้','ตะวันตก','ตะวันตกเฉียงเหนือ'];
 let installedRevision=0;
 fetch('patch.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{installedRevision=m.revision;if(paused)dialog()}).catch(()=>{});
 function speak(str){$('notice').textContent=str;$('notice').classList.add('on');noticeUntil=performance.now()+2300}
@@ -166,6 +167,11 @@ function paintFx(f){
     const u=1-a,dx=f.tx-f.x,dy=f.ty-(f.y-19),v=Math.min(1,u+.24);
     line(f.x+u*dx,f.y-19+u*dy,f.x+v*dx,f.y-19+v*dy,color,f.type===2?4:2.8);
 
+  }else if(f.kind==='bite'){
+    for(let i=0;i<6;i++){
+      const angle=i*Math.PI/3,spread=(1-a)*20;
+      ellipse(f.x+Math.cos(angle)*spread,f.y+Math.sin(angle)*spread-8*(1-a),3*a+1,2*a+1,'#d7ac75');
+    }
   }else if(f.kind==='pop'){
     const r=5+21*(1-a);for(let i=0;i<5;i++){const an=i*2*Math.PI/5;ellipse(f.x+Math.cos(an)*r,f.y+Math.sin(an)*r,2*a+1,2*a+1,'#d4ed92')}
     text('+'+f.value,f.x,f.y-8-(1-a)*24,'#ffdb70',15);
@@ -193,6 +199,10 @@ function ingest(events){
   for(const e of events){
     if(e.kind==='wall'){speak('สร้างกำแพงด้าน '+(e.pad+1)+' แล้ว');save()}
     else if(e.kind==='build'){const p=D.pads[e.pad],t=s.towers[e.pad];fx.push({kind:'ring',...p,life:.6,max:.6});speak(D.kits[t.type].name+' · ระดับ '+t.level);save()}
+    else if(e.kind==='bite'){
+      fx.push({...e,life:.38,max:.38});
+      if(e.broken){speak('กำแพงด้าน'+directions[e.pad]+'พังแล้ว');save()}
+    }
     else if(e.kind==='clear'){speak('ผ่านระลอก '+s.wave+' • โบนัส '+(14+s.wave*2)+' เหรียญ');save();dialog()}
     else if(e.kind==='end'){save();dialog()}
     else{const life=e.kind==='shot'?.17:e.kind==='pop'?.65:.4;fx.push({...e,life,max:life})}

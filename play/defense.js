@@ -117,7 +117,7 @@ const RiftDefense=(()=>{
         if(!e.bite){
           s.walls[wall]=Math.max(0,s.walls[wall]-(e.boss?32:e.type===2?14:7));e.bite=.75;
           if(!s.walls[wall])s.towers[wall]=null;
-          ev.push({kind:'bite',x:e.x,y:e.y});
+          ev.push({kind:'bite',pad:wall,broken:s.walls[wall]===0,x:e.x,y:e.y});
         }
         continue;
       }
