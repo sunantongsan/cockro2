@@ -181,3 +181,17 @@ footer {justify-content:flex-end;padding:0 3px 5px}
   #restart {width:52px;height:52px}
   footer {padding-bottom:0}
 }
+
+/* pot shop */
+#shop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#shop[hidden]{display:none}
+.potCard{border:0;border-radius:16px;padding:6px 4px 8px;background:#fff5db;box-shadow:inset 0 0 0 1px #d2bc90,0 2px 0 #c3ac82;font-family:inherit;color:#22554c;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
+.potCard canvas{width:64px;height:64px}
+.potCard b{font-size:13px}
+.potCard.on{background:#d8f7dc;box-shadow:inset 0 0 0 2px #3aa35a,0 2px 0 #3aa35a}
+.potCard.locked{background:#f1ead8}.potCard.locked canvas{opacity:.8}
+.potCard:active{transform:translateY(2px)}
+.streak{display:flex;justify-content:center;gap:6px;font-size:13px;letter-spacing:0}
+.streak span{width:34px;height:40px;border-radius:10px;background:#efe3c4;color:#8a7650;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.streak span.got{background:#ffcf5c;color:#5a3a00}
+.streak span.today{box-shadow:0 0 0 3px #ff9b3d}

@@ -1,26 +1,26 @@
 {
-  "revision": 25,
+  "revision": 26,
   "minEngine": 2,
   "files": [
     {
       "path": "index.html",
-      "bytes": 3333,
-      "sha256": "c376a8104e4d87a4f2799ae82fa7c50be8683683fab154bf16d5a714f9783cd9"
+      "bytes": 3525,
+      "sha256": "820c798f6c799eece9126152dcde902e9e8758cdfe714184969b3f816c3e0ec6"
     },
     {
       "path": "game.css",
-      "bytes": 11758,
-      "sha256": "74123509d83aad6e3c1ce3223f1a57092b1e87ff381a9f463c210475e3ea7790"
+      "bytes": 12735,
+      "sha256": "084a86a03af698fc46fed6ba742da02fca8358962c60203069520c290994dab4"
     },
     {
       "path": "game.js",
-      "bytes": 44756,
-      "sha256": "bbaf8e472e3386a6c643b6f11c9429987cd388df43fef5ef3f7e3176676bf1b3"
+      "bytes": 61909,
+      "sha256": "399fb108487c898e7cdb6d8ec18743cff8d5ec2d2b585e10e5f2461e5d3b19c0"
     },
     {
       "path": "defense.js",
-      "bytes": 9831,
-      "sha256": "d647534d16522c1863ea7ccfe67613a274b508250bc8518e46a02a38f5015857"
+      "bytes": 12326,
+      "sha256": "9e35205de4f6a19d5d813eb7b6a2ab44f47418ede64e3933832367b22e503279"
     },
     {
       "path": "ducks.webp",
@@ -76,6 +76,46 @@
       "path": "land.ogg",
       "bytes": 8698,
       "sha256": "3e7051206ec3b85bbee38085033ae4059d8a0a24863595f664aaedc8a1e00f07"
+    },
+    {
+      "path": "quack1.ogg",
+      "bytes": 8373,
+      "sha256": "9ec160a3c1c6470b6a760e18f0c30c240afd8cdcd7e35c2971a94d68133be531"
+    },
+    {
+      "path": "pots.webp",
+      "bytes": 143898,
+      "sha256": "8504754e2c860b3b5a035b0fdc13f93cfac05b31ce46a127edb57275d4d4d78a"
+    },
+    {
+      "path": "wai-copper.webp",
+      "bytes": 25554,
+      "sha256": "53e918def3cbeca89343a88877e018570aa77c2d3dfa809e1c592ac78593cc83"
+    },
+    {
+      "path": "wai-clay.webp",
+      "bytes": 24044,
+      "sha256": "17ed2becef8bd13cf8cc979cc0eac1571a4f50e2e9bc0ddab6f77ec0c44795f6"
+    },
+    {
+      "path": "wai-gold.webp",
+      "bytes": 25658,
+      "sha256": "a429757b29d01e3ee5909f7e473f90f94863d945a601c6fe41f8e08143917c6f"
+    },
+    {
+      "path": "wai-jade.webp",
+      "bytes": 25026,
+      "sha256": "333f2ce56551742cc40fa23cff0b7bf40d9dea3ce6f4326b3141217ce99e8693"
+    },
+    {
+      "path": "wai-sakura.webp",
+      "bytes": 25100,
+      "sha256": "eb3ddc42c2c8db0caf3d802720edb422587a0e1884b905166e670893b47cec20"
+    },
+    {
+      "path": "wai-royal.webp",
+      "bytes": 25172,
+      "sha256": "11f323a1de4c60e591bd15f6a7ef8300ee3729c880415347b2ee5c953c0233c9"
     }
   ]
 }
