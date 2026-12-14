@@ -374,20 +374,38 @@
   function win() {
     const level = board.level, s = R.stars(bumps);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
-    delete save.nest; save.level = level + 1; store();
+    // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
+    delete save.nest; save.level = level + 1; save.adDue = true; store();
     dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level)), true);
     celebrate();
   }
 
-  function adThen(next) {
+  // The next level needs an internet connection, so the level ads can load.
+  const PING = 'https://raw.githubusercontent.com/sunantongsan/cockro2/main/play/patch.json';
+  async function online() {
+    if (navigator.onLine === false) return false;
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 7000);
+    try {
+      const r = await fetch(PING + '?t=' + Date.now(), { cache: 'no-store', signal: stop.signal });
+      return r.ok;
+    } catch (e) { return false; } finally { clearTimeout(timer); }
+  }
+  function offlineGate(next) {
+    dialog('ไม่มีอินเทอร์เน็ต', null,
+      'เชื่อมต่ออินเทอร์เน็ตก่อน\nจึงจะไปด่านต่อไปได้', 'ลองอีกครั้ง', () => adThen(next));
+    $('dlgSound').hidden = true;
+  }
+  async function adThen(next) {
     const ads = window.PotDuckAds;
-    if (!ads || !ads.showInterstitial) { next(); return; }
-    $('ad').hidden = false;
+    const go = () => { delete save.adDue; store(); next(); };
+    if (!ads || !ads.showInterstitial) { go(); return; }
+    $('ad').hidden = false; syncMusic();
+    if (!(await online())) { $('ad').hidden = true; offlineGate(next); return; }
     const finish = () => {
       if (window.__potduckAdDone !== finish) return;
       window.__potduckAdDone = null;
       $('ad').hidden = true;
-      next();
+      go();
     };
     window.__potduckAdDone = finish;
     try { ads.showInterstitial(); } catch (e) { finish(); }
@@ -431,7 +449,7 @@
   window.addEventListener('gamebackground', stopCelebration);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopCelebration(); });
   $('menu').onclick = menu;
-  $('restart').onclick = () => start(board.level);
+  $('restart').onclick = () => { if (board && $('overlay').hidden) start(board.level); };
   document.addEventListener('pointerdown', resetIdle, true);
   document.addEventListener('visibilitychange', resetIdle);
   window.addEventListener('gamebackground', resetIdle);
@@ -749,11 +767,16 @@
     if ($('welcome').hidden) return;
     $('welcome').hidden = true;
     document.body.classList.remove('atWelcome');
-    start(save.level, true);
-    if (!hearts) showLoss();
-    last = performance.now();
-    requestAnimationFrame(frame);
     document.body.dataset.ready = '1';
+    const enter = () => {
+      start(save.level, true);
+      if (!hearts) showLoss();
+      last = performance.now();
+      requestAnimationFrame(frame);
+    };
+    // A level won before the app closed still owes its ad step.
+    $('level').textContent = save.level;
+    if (save.adDue) adThen(enter); else enter();
   };
   fetch('patch.json', { cache: 'no-store' }).then(r => r.json()).then(j => { $('ver').textContent = 'แพตช์ ' + j.revision; }).catch(() => {});
   window.PotDuck = { tap, get board() { return board; }, start, menu };
