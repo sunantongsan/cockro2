@@ -195,3 +195,32 @@ footer {justify-content:flex-end;padding:0 3px 5px}
 .streak span{width:34px;height:40px;border-radius:10px;background:#efe3c4;color:#8a7650;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .streak span.got{background:#ffcf5c;color:#5a3a00}
 .streak span.today{box-shadow:0 0 0 3px #ff9b3d}
+
+#overlay.victory {padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom))}
+#overlay.victory section {width:min(370px,100%);gap:4px}
+.victory #wai {height:clamp(100px,35vh,310px);width:90%}
+.victory section::before {height:clamp(100px,35vh,310px)}
+.victory section::after {top:clamp(90px,32.7vh,290px)}
+#wardrobe {align-self:stretch;margin:8px 0 0;padding:11px 12px 9px;border-radius:18px;
+  background:linear-gradient(145deg,#22494d,#123037);border:1px solid #78938666;
+  box-shadow:0 5px 14px #031a244d;color:#fff6df;text-align:left}
+.closet-heading,.fitting {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.closet-heading strong {font-size:15px}
+#outfitWallet {font-size:13px;color:#ffdd8a;font-variant-numeric:tabular-nums}
+#outfitChoices {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:7px 0}
+#outfitChoices button {appearance:none;padding:2px 0;min-width:0;min-height:44px;border-radius:11px;
+  border:1px solid #748d8855;background:linear-gradient(#36575b,#1b383e)}
+#outfitChoices img {display:block;width:100%;height:clamp(40px,8vh,62px);object-fit:contain}
+#outfitChoices [aria-pressed="true"] {border:2px solid #ffdd8a;background:linear-gradient(#716444,#3a473d);padding:1px 0}
+.fitting b,.fitting small {display:block;line-height:1.45}
+.fitting b {font-size:15px}.fitting small {font-size:12px;color:#d1e1db}
+#outfitAction {border:1px solid #eac374;border-radius:12px;background:#ffdc92;color:#43361c;
+  min-height:44px;padding:4px 13px;font-family:inherit;font-weight:700;font-size:15px}
+#outfitAction:disabled {background:#203e42;color:#cddbd4;border-color:#67817d}
+.victory #dlgMain {margin:8px 0 4px}
+@media(max-height:580px) {
+  .victory #wai,.victory section::before {height:clamp(70px,25vh,145px)}
+  .victory section::after {top:clamp(64px,23vh,135px)}
+  .victory #dlgStars {font-size:26px}.victory #dlgTitle {font-size:23px}
+  #wardrobe {margin-top:2px;padding:6px 9px}
+}

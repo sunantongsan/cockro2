@@ -1,21 +1,21 @@
 {
-  "revision": 26,
+  "revision": 27,
   "minEngine": 2,
   "files": [
     {
       "path": "index.html",
-      "bytes": 3525,
-      "sha256": "820c798f6c799eece9126152dcde902e9e8758cdfe714184969b3f816c3e0ec6"
+      "bytes": 3967,
+      "sha256": "22e8889011e928ce15cea5241b4066c740639dd1dc8990b82ab4d83f9a0b4d34"
     },
     {
       "path": "game.css",
-      "bytes": 12735,
-      "sha256": "084a86a03af698fc46fed6ba742da02fca8358962c60203069520c290994dab4"
+      "bytes": 14707,
+      "sha256": "ba22970ec399661be103b2c05b6031c46aaf14912872cc83bfb6e341b68438db"
     },
     {
       "path": "game.js",
-      "bytes": 61909,
-      "sha256": "399fb108487c898e7cdb6d8ec18743cff8d5ec2d2b585e10e5f2461e5d3b19c0"
+      "bytes": 65379,
+      "sha256": "695e9c07d172b2f428adbb3c46df1381629a7d8b8e641e1210257c2b6526150c"
     },
     {
       "path": "defense.js",
@@ -116,6 +116,36 @@
       "path": "wai-royal.webp",
       "bytes": 25172,
       "sha256": "11f323a1de4c60e591bd15f6a7ef8300ee3729c880415347b2ee5c953c0233c9"
+    },
+    {
+      "path": "outfits-board.webp",
+      "bytes": 219088,
+      "sha256": "6194089b747b5c8f1cdb213f4f8a34757d034fe4176df4039d69af4b590956d2"
+    },
+    {
+      "path": "outfit-sailor.webp",
+      "bytes": 28384,
+      "sha256": "966d57c6b326c372a13daa5b13b185210e5ec850227639443654cf99fab12e0e"
+    },
+    {
+      "path": "outfit-chef.webp",
+      "bytes": 27910,
+      "sha256": "0b7c7b345c22b2ce16cfb52e8736dec1185b55edc7cde63e510cd88967041a68"
+    },
+    {
+      "path": "outfit-pilot.webp",
+      "bytes": 35800,
+      "sha256": "f2502bc28b69a0ef6c98db8341c6c76027441898c3caa673572ecee890e92326"
+    },
+    {
+      "path": "outfit-wizard.webp",
+      "bytes": 42764,
+      "sha256": "9549934847f56645390098241b940eaecbcbc39b4d8b90a822dbe61c47da64c3"
+    },
+    {
+      "path": "outfit-monarch.webp",
+      "bytes": 46514,
+      "sha256": "30daeb3ea9bc3fb7a199a0606af01c2b5d5cbc236be823cc8da7029f10f31921"
     }
   ]
 }

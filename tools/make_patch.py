@@ -10,6 +10,7 @@ paths = ["index.html", "game.css", "game.js", "defense.js", "ducks.webp", "pot-d
          "pond-lotus.webp", "pond-maple.webp", "pond-lantern.webp", "base-complete.ogg", "welcome-pond.webp", "pond-music.ogg",
          "water-run.ogg", "duck-drop.ogg", "land.ogg", "quack1.ogg",
          "pots.webp"] + [f"wai-{skin}.webp" for skin in ("copper", "clay", "gold", "jade", "sakura", "royal")]
+paths += ["outfits-board.webp"] + [f"outfit-{name}.webp" for name in ("sailor", "chef", "pilot", "wizard", "monarch")]
 files = []
 for path in paths:
     data = (root / path).read_bytes()

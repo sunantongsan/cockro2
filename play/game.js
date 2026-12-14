@@ -15,8 +15,19 @@
   const potSprites = new Image();
   potSprites.src = 'pots.webp';
   const spriteSize = 256;
+  // The five rows of outfits-board.webp follow this order.
+  const OUTFITS = [
+    { id: 'sailor', name: 'กะลาสีเรือน้อย', price: 6 },
+    { id: 'chef', name: 'เชฟขนมหวาน', price: 15 },
+    { id: 'pilot', name: 'นักบินผ้าพันคอฟ้า', price: 30 },
+    { id: 'wizard', name: 'จอมเวทดวงดาว', price: 60 },
+    { id: 'monarch', name: 'ราชันชุดทอง', price: 100 },
+  ];
+  const plain = { id: 'plain', name: 'ชุดดั้งเดิม', price: 0 };
+  const outfitSprites = new Image();
+  outfitSprites.src = 'outfits-board.webp';
 
-  let save = { level: 1, sound: true, stars: {}, pot: 'silver', pots: ['silver'], spent: 0, bonus: 0 };
+  let save = { level: 1, sound: true, stars: {}, pot: 'silver', pots: ['silver'], spent: 0, bonus: 0, outfit: 'plain', outfits: [] };
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
@@ -620,7 +631,8 @@
     $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
     $('shop').hidden = true; $('shopBtn').hidden = true; $('starVideo').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);
-    if (bowing) $('wai').src = save.pot && save.pot !== 'silver' ? 'wai-' + save.pot + '.webp' : 'pot-duck-wai.webp';
+    $('wardrobe').hidden = !bowing;
+    if (bowing) openWardrobe();
     $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
@@ -639,6 +651,64 @@
   // ---------- pot shop ----------
   // Spendable stars: best stars per level, plus video and daily bonuses, minus what was spent.
   const wallet = () => Object.values(save.stars).reduce((a, b) => a + b, 0) + (save.bonus || 0) - (save.spent || 0);
+  let previewOutfit = plain;
+  let boardOutfitRow = OUTFITS.findIndex(item => item.id === save.outfit);
+  function equipOutfit(item) {
+    save.outfit = item.id;
+    boardOutfitRow = OUTFITS.indexOf(item);
+  }
+  function portrait(item) {
+    if (item !== plain) return 'outfit-' + item.id + '.webp';
+    return save.pot && save.pot !== 'silver' ? 'wai-' + save.pot + '.webp' : 'pot-duck-wai.webp';
+  }
+  function preview(item) {
+    previewOutfit = item;
+    const wearing = save.outfit === item.id;
+    const owned = item === plain || save.outfits.includes(item.id);
+    const balance = wallet();
+    $('wai').src = portrait(item);
+    $('wai').alt = 'เป็ดหัวหม้อสวม' + item.name + ' ยกปีกไหว้';
+    $('outfitName').textContent = item.name;
+    $('outfitWallet').textContent = 'ดาวสะสม ★ ' + balance;
+    $('outfitStatus').textContent = wearing ? 'กำลังสวมใส่' : owned ? 'มีชุดนี้แล้ว' :
+      balance < item.price ? 'ขาดอีก ' + (item.price - balance) + ' ดาว' : 'กำลังลองชุด';
+    const action = $('outfitAction');
+    action.textContent = wearing ? '✓ ใส่อยู่' : owned ? 'สวมชุดนี้' : 'แลก ★ ' + item.price;
+    action.disabled = wearing || (!owned && balance < item.price);
+    for (const button of $('outfitChoices').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.outfit === item.id));
+    }
+  }
+  function openWardrobe() {
+    const choices = $('outfitChoices');
+    choices.replaceChildren();
+    for (const item of [plain, ...OUTFITS]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.outfit = item.id;
+      button.setAttribute('aria-label', item.name);
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      thumb.src = portrait(item);
+      button.append(thumb);
+      button.onclick = () => preview(item);
+      choices.append(button);
+    }
+    preview(OUTFITS[boardOutfitRow] || plain);
+  }
+  $('outfitAction').onclick = () => {
+    const item = previewOutfit;
+    if (save.outfit === item.id) return;
+    if (item !== plain && !save.outfits.includes(item.id)) {
+      if (wallet() < item.price) return;
+      save.spent += item.price;
+      save.outfits.push(item.id);
+    }
+    equipOutfit(item);
+    store();
+    preview(item);
+    sample('quack1', .45, 1.1);
+  };
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   const VIDEO_STARS = 3, VIDEOS_PER_DAY = 5;
   function videosLeft() {
@@ -653,18 +723,18 @@
     POTS.forEach(([id, name, price], row) => {
       const owned = save.pots.includes(id), card = document.createElement('button');
       card.type = 'button';
-      card.className = 'potCard' + (save.pot === id ? ' on' : '') + (owned ? '' : ' locked');
+      card.className = 'potCard' + (save.outfit === 'plain' && save.pot === id ? ' on' : '') + (owned ? '' : ' locked');
       const thumb = document.createElement('canvas'); thumb.width = thumb.height = 128;
       const draw = () => thumb.getContext('2d').drawImage(potSprites, 2 * spriteSize, row * spriteSize, spriteSize, spriteSize, 0, 0, 128, 128);
       if (potSprites.complete) draw(); else potSprites.addEventListener('load', draw, { once: true });
       const label = document.createElement('b'); label.textContent = name;
       const tag = document.createElement('span');
-      tag.textContent = save.pot === id ? '✓ ใช้อยู่' : owned ? 'เลือกใช้' : id === 'royal' ? '★ ' + price + ' / เข้าเกม 7 วัน' : '★ ' + price;
+      tag.textContent = save.outfit === 'plain' && save.pot === id ? '✓ ใช้อยู่' : owned ? 'เลือกใช้' : id === 'royal' ? '★ ' + price + ' / เข้าเกม 7 วัน' : '★ ' + price;
       card.append(thumb, label, tag);
       card.onclick = () => {
-        if (owned) { save.pot = id; store(); openShop('ใส่' + name + 'แล้ว!'); return; }
+        if (owned) { save.pot = id; equipOutfit(plain); store(); openShop('ใส่' + name + 'แล้ว!'); return; }
         if (wallet() < price) { openShop('ดาวยังไม่พอ ต้องใช้ ★ ' + price + ' (มี ★ ' + wallet() + ')'); return; }
-        save.spent = (save.spent || 0) + price; save.pots.push(id); save.pot = id; store();
+        save.spent = (save.spent || 0) + price; save.pots.push(id); save.pot = id; equipOutfit(plain); store();
         sample('quack1', .45, 1.1);
         openShop('ได้' + name + 'แล้ว! ใส่ให้เลย');
       };
@@ -827,7 +897,10 @@
       const size = s * 0.86;
       const skin = Math.max(0, POTS.findIndex(([id]) => id === save.pot));
       if (duck.sleepy) ctx.filter = 'brightness(.78) saturate(.55)';
-      if (m && potSprites.complete && potSprites.naturalWidth) {
+      if (m && boardOutfitRow >= 0 && outfitSprites.naturalWidth && outfitSprites.complete) {
+        ctx.drawImage(outfitSprites, pose * spriteSize, boardOutfitRow * spriteSize, spriteSize, spriteSize,
+          -size / 2, -size / 2, size, size);
+      } else if (m && potSprites.complete && potSprites.naturalWidth) {
         ctx.drawImage(potSprites, pose * spriteSize, skin * spriteSize, spriteSize, spriteSize, -size / 2, -size / 2, size, size);
       } else {
         ctx.drawImage(duckSprites, pose * spriteSize, m ? spriteSize : 0, spriteSize, spriteSize,
