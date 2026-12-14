@@ -1,5 +1,5 @@
 {
-  "revision": 24,
+  "revision": 25,
   "minEngine": 2,
   "files": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "path": "game.js",
-      "bytes": 39338,
-      "sha256": "734f0a89fa4354a67b42626ff166e27d6d09d8ea13871b7cec508de0bab40ed9"
+      "bytes": 44756,
+      "sha256": "bbaf8e472e3386a6c643b6f11c9429987cd388df43fef5ef3f7e3176676bf1b3"
     },
     {
       "path": "defense.js",
@@ -61,6 +61,21 @@
       "path": "pond-music.ogg",
       "bytes": 422671,
       "sha256": "2d1c266b05ab795a7b9cee289711a16f454d5127316aab28b83c96585d93c8fd"
+    },
+    {
+      "path": "water-run.ogg",
+      "bytes": 8991,
+      "sha256": "80df1eab06f66ba47efea5629dc7ff13d33e1b3c2fbb954d5596bedfb8f400fa"
+    },
+    {
+      "path": "duck-drop.ogg",
+      "bytes": 4902,
+      "sha256": "45dc06fc78d54179364f0cedeb76190754cba4b912b685f88e7f7877a9450cfd"
+    },
+    {
+      "path": "land.ogg",
+      "bytes": 8698,
+      "sha256": "3e7051206ec3b85bbee38085033ae4059d8a0a24863595f664aaedc8a1e00f07"
     }
   ]
 }

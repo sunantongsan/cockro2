@@ -27,7 +27,7 @@
     try {
       if (!audio) {
         audio = new (window.AudioContext || window.webkitAudioContext)();
-        for (const name of ['base-complete','pond-music']) {
+        for (const name of ['base-complete','pond-music','water-run','duck-drop','land']) {
           clips[name] = fetch(name + '.ogg').then(response => {
             if (!response.ok) throw Error('audio unavailable');
             return response.arrayBuffer();
@@ -92,6 +92,14 @@
     source.onended = () => { source.disconnect(); gain.disconnect(); if (source === fanfare) fanfare = null; };
     source.start(audio.currentTime + delay);
     if (token !== null) fanfare = source;
+  }
+  // Water effects can fire in bursts (a whole flock landing), so cap how often they sound.
+  const lastWater = {};
+  function waterSound(name, volume, gap, delay = 0) {
+    const now = performance.now();
+    if (now - (lastWater[name] || 0) < gap) return;
+    lastWater[name] = now;
+    sample(name, volume, .9 + Math.random() * .22, delay);
   }
   function stopCelebration() {
     celebrationId++;
@@ -194,6 +202,87 @@
   const windup = 0.24;
 
   let arrival = null;
+
+  // ---------- water spray ----------
+  // Positions are in cells; z is height above the water, so drops arc up and fall back.
+  let drops = [], foam = [];
+  function splashAt(x, y, count, power, size = 1) {
+    if (reducedMotion.matches) count = Math.ceil(count / 3);
+    for (let i = 0; i < count && drops.length < 450; i++) {
+      const a = Math.random() * Math.PI * 2, v = power * (.45 + Math.random() * .7);
+      drops.push({x, y, z: .02, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .75,
+        vz: power * (1.6 + Math.random() * 1.6), r: size * (.03 + Math.random() * .035), age: 0});
+    }
+    foam.push({x, y, age: 0, life: .55, size: .32 * size});
+  }
+  // A running duck throws spray back and to both sides of its path.
+  function sprayBehind(x, y, dx, dy, big) {
+    for (let i = 0; i < (big ? 4 : 3) && drops.length < 450; i++) {
+      const side = (Math.random() < .5 ? -1 : 1) * (.6 + Math.random() * 1.1);
+      const back = .4 + Math.random() * 1.2;
+      drops.push({x: x - dx * .25, y: y - dy * .25, z: .04,
+        vx: -dx * back + dy * side, vy: (-dy * back + dx * side) * .8,
+        vz: 1.2 + Math.random() * 1.6, r: (big ? .034 : .026) + Math.random() * .026, age: 0});
+    }
+    if (Math.random() < .35) foam.push({x: x - dx * .2, y: y - dy * .2, age: 0, life: .5, size: big ? .15 : .11});
+  }
+  function updateSpray(dt) {
+    for (const d of drops) {
+      d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 9.5 * dt;
+      if (d.z <= 0 && d.vz < 0 && !d.landed) {
+        d.landed = true;
+        if (d.r > .035 && foam.length < 160) foam.push({x: d.x, y: d.y, age: 0, life: .35, size: .07});
+      }
+    }
+    drops = drops.filter(d => !d.landed && d.age < 1.4);
+    for (const f of foam) f.age += dt;
+    foam = foam.filter(f => f.age < f.life);
+  }
+  function drawFoam() {
+    ctx.save();
+    for (const f of foam) {
+      const p = f.age / f.life, x = ox + f.x * cell, y = oy + f.y * cell;
+      ctx.globalAlpha = (1 - p) * .75;
+      ellipse(x, y, cell * f.size * (.5 + p), cell * f.size * (.36 + p * .7), null, '#e3fff6', Math.max(1, cell * .03 * (1 - p)));
+    }
+    ctx.restore();
+  }
+  // Two foam lines open out behind each runner, back towards where it started.
+  function drawWakes() {
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#ecfffa';
+    for (const l of leaving) {
+      if (!l.d) continue;
+      const [dx, dy] = R.DIRS[l.duck.dir], len = Math.min(l.d, 2.6);
+      // Fade as the runner leaves the pond edge.
+      const hx0 = l.x + .5 + dx * l.d, hy0 = l.y + .5 + dy * l.d;
+      const over = Math.max(-hx0, -hy0, hx0 - board.cols, hy0 - board.rows, 0);
+      const fade = Math.max(0, 1 - over / 1.1);
+      if (!fade) continue;
+      const hx = ox + (l.x + .5 + dx * (l.d - .18)) * cell, hy = oy + (l.y + .5 + dy * (l.d - .18)) * cell;
+      const spread = cell * (.12 + .2 * len / 2.6);
+      ctx.globalAlpha = .6 * fade; ctx.lineWidth = Math.max(1.5, cell * .045);
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        ctx.moveTo(hx, hy);
+        ctx.quadraticCurveTo(hx - dx * len * cell * .5 + dy * spread * side * .7, hy - dy * len * cell * .5 + dx * spread * side * .7,
+          hx - dx * len * cell + dy * spread * side, hy - dy * len * cell + dx * spread * side);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawDrops() {
+    ctx.save();
+    for (const d of drops) {
+      const x = ox + d.x * cell, y = oy + d.y * cell, r = Math.max(1.2, d.r * cell);
+      ctx.globalAlpha = Math.min(1, 1.6 - d.age) * .28;
+      ellipse(x, y + 1, r * .9, r * .5, '#0b4b55');
+      ctx.globalAlpha = Math.min(1, 1.6 - d.age) * .95;
+      ellipse(x, y - d.z * cell, r, r * 1.12, '#dffbff', 'rgba(90,190,210,.8)', Math.max(.8, r * .28));
+      ellipse(x - r * .3, y - d.z * cell - r * .35, r * .32, r * .26, '#fff');
+    }
+    ctx.restore();
+  }
   function beginArrival() {
     const flock = [];
     const middle = (board.cols-1)/2;
@@ -207,6 +296,7 @@
       end = Math.max(end, delay+.59+walk+.16);
       flock.push({duck,x,y,landX,landY,delay,walk});
     }));
+    if (flock.length) waterSound('duck-drop', .32, 300);
     return {flock,age:0,end};
   }
   function finishArrival() {
@@ -231,7 +321,7 @@
       }
       hearts = prior.hearts; bumps = prior.bumps;
     }
-    leaving = []; effects = []; resetIdle(); done = false;
+    leaving = []; effects = []; drops = []; foam = []; resetIdle(); done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
     $('tip').textContent = board.locks?.length ? 'พาเป็ดที่มีกุญแจออก เพื่อเปิดประตูรูปเดียวกัน' : board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
@@ -687,7 +777,8 @@
       }
       ctx.restore();
     }
-    if (arrival) { drawArrival(time); drawCoach(time); return; }
+    drawFoam(); drawWakes();
+    if (arrival) { drawArrival(time); drawDrops(); drawCoach(time); return; }
     const offset = {};
     for (const e of effects) {
       const p = Math.sin(Math.PI * Math.min(e.t / 0.3, 1));
@@ -712,6 +803,7 @@
       duckShape(l.duck, 0, 0, cell, time * 2, squeeze > .5 ? 1 : 0);
       ctx.restore();
     }
+    drawDrops();
     for (const e of effects) if (e.kind === 'say') {
       const a = 1 - Math.max(0, (e.t - 0.6) / 0.4);
       ctx.globalAlpha = Math.max(a, 0);
@@ -754,7 +846,19 @@
     const far = Math.max(board.cols, board.rows) + 2;
     for (const l of leaving) {
       l.age += dt;
+      const before = l.d;
       l.d = Math.max(0, l.age - windup) * 9;
+      const [dx, dy] = R.DIRS[l.duck.dir];
+      if (!before && l.d) {
+        splashAt(l.x + .5, l.y + .5, l.duck.mascot ? 16 : 9, .8, l.duck.mascot ? 1.3 : 1);
+        waterSound('water-run', l.duck.mascot ? .5 : .34, 60);
+      }
+      // Spray only while the runner is still over the pond (plus a little past the edge).
+      const px = l.x + .5 + dx * l.d, py = l.y + .5 + dy * l.d;
+      if (l.d && px > -.6 && py > -.6 && px < board.cols + .6 && py < board.rows + .6) {
+        l.sprayed = (l.sprayed || 0) + dt;
+        while (l.sprayed > .028) { l.sprayed -= .028; sprayBehind(px, py, dx, dy, l.duck.mascot); }
+      }
       if (l.duck.mascot && l.d >= (R.path(board.cols, board.rows, l.x, l.y, l.duck.dir).length + 1)) {
         l.d = far;
         win();
@@ -764,9 +868,16 @@
     effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' ? 1 : 0.4));
     if (!document.hidden && $('overlay').hidden && $('ad').hidden && arrival) {
       arrival.age += dt;
+      for (const f of arrival.flock) {
+        if (f.splashed || arrival.age - f.delay < .41) continue;
+        f.splashed = true;
+        splashAt(f.landX + .5, f.landY + .52, f.duck.mascot ? 22 : 12, f.duck.mascot ? 1.25 : .9, f.duck.mascot ? 1.4 : 1);
+        waterSound('land', f.duck.mascot ? .55 : .3, f.duck.mascot ? 0 : 75);
+      }
       if (arrival.age >= arrival.end) finishArrival();
     }
     if (!document.hidden) drawSalutes(dt);
+    if (!document.hidden) updateSpray(dt);
     updateIdle(dt);
     draw(now / 1000);
     requestAnimationFrame(frame);
