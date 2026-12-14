@@ -376,39 +376,49 @@
     save.stars[level] = Math.max(save.stars[level] || 0, s);
     // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
     delete save.nest; save.level = level + 1; save.adDue = true; store();
-    dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level)), true);
+    dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level), adAfter(level)), true);
     celebrate();
   }
 
   // The next level needs an internet connection, so the level ads can load.
-  const PING = 'https://raw.githubusercontent.com/sunantongsan/cockro2/main/play/patch.json';
-  async function online() {
-    if (navigator.onLine === false) return false;
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 7000);
-    try {
-      const r = await fetch(PING + '?t=' + Date.now(), { cache: 'no-store', signal: stop.signal });
-      return r.ok;
-    } catch (e) { return false; } finally { clearTimeout(timer); }
-  }
-  function offlineGate(next) {
+  // The installed shell answers every outside request from the page with 404,
+  // so the page can only read the phone's own network state.
+  const online = () => navigator.onLine !== false;
+  function offlineGate(next, withAd) {
     dialog('ไม่มีอินเทอร์เน็ต', null,
-      'เชื่อมต่ออินเทอร์เน็ตก่อน\nจึงจะไปด่านต่อไปได้', 'ลองอีกครั้ง', () => adThen(next));
+      'เชื่อมต่ออินเทอร์เน็ตก่อน\nจึงจะไปด่านต่อไปได้', 'ลองอีกครั้ง', () => adThen(next, withAd));
     $('dlgSound').hidden = true;
   }
-  async function adThen(next) {
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  // Resolves true if an ad actually played. An instant answer means none was loaded yet.
+  function playAd(ads) {
+    return new Promise(resolve => {
+      const asked = performance.now();
+      const finish = () => {
+        if (window.__potduckAdDone !== finish) return;
+        window.__potduckAdDone = null;
+        resolve(performance.now() - asked > 700);
+      };
+      window.__potduckAdDone = finish;
+      try { ads.showInterstitial(); } catch (e) { finish(); }
+    });
+  }
+  // Levels 1-3 run without ads. The internet check still applies to every level.
+  const adAfter = level => level >= 4;
+  async function adThen(next, withAd = true) {
     const ads = window.PotDuckAds;
-    const go = () => { delete save.adDue; store(); next(); };
+    const go = () => { $('ad').hidden = true; delete save.adDue; store(); next(); };
     if (!ads || !ads.showInterstitial) { go(); return; }
+    if (!online()) { offlineGate(next, withAd); return; }
+    if (!withAd) { go(); return; }
     $('ad').hidden = false; syncMusic();
-    if (!(await online())) { $('ad').hidden = true; offlineGate(next); return; }
-    const finish = () => {
-      if (window.__potduckAdDone !== finish) return;
-      window.__potduckAdDone = null;
-      $('ad').hidden = true;
-      go();
-    };
-    window.__potduckAdDone = finish;
-    try { ads.showInterstitial(); } catch (e) { finish(); }
+    // A missed ad starts a new load in the shell, so give it a couple of short chances.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await playAd(ads)) break;
+      if (!online()) { $('ad').hidden = true; offlineGate(next, withAd); return; }
+      if (attempt < 2) await wait(2000);
+    }
+    go();
   }
 
   // ---------- dialog ----------
@@ -776,7 +786,7 @@
     };
     // A level won before the app closed still owes its ad step.
     $('level').textContent = save.level;
-    if (save.adDue) adThen(enter); else enter();
+    if (save.adDue) adThen(enter, adAfter(save.level - 1)); else enter();
   };
   fetch('patch.json', { cache: 'no-store' }).then(r => r.json()).then(j => { $('ver').textContent = 'แพตช์ ' + j.revision; }).catch(() => {});
   window.PotDuck = { tap, get board() { return board; }, start, menu };
