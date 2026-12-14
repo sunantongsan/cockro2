@@ -33,8 +33,8 @@
 
   let board, bumps, leaving, effects, done, cell, ox, oy, W, H, tut = null;
 
-  const idleWait = 8, wiggleDuration = 1.32;
-  let idleSeconds = 0, wigglingDuck = null;
+  const idleWait = 8, hintDuration = 1.32;
+  let idleSeconds = 0, hintDuck = null;
   let hearts = 3, rewardRequest = 0, pendingReward = 0, rewardKind = 'hearts';
   let combo = 0, lastExit = 0, cheered = false;
 
@@ -863,6 +863,42 @@
     }
     ctx.restore();
   }
+  // In duck-local coordinates the bill points right. The sprite covers the wing roots.
+  function drawHintWings(size, mascot, phase) {
+    const beats = reducedMotion.matches ? 1 : 3;
+    const spread = Math.sin(Math.PI * beats * phase) ** 2;
+    if (spread < .01) return;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(size, side * size);
+      ctx.translate(-.025, .12);
+      ctx.rotate(.65 * (1 - spread));
+      ctx.scale(1, .24 + .76 * spread);
+      const plumage = ctx.createLinearGradient(0, 0, -.05, .43);
+      plumage.addColorStop(0, mascot ? '#abb9c3' : '#d89321');
+      plumage.addColorStop(.48, mascot ? '#f3eee2' : '#ffcf53');
+      plumage.addColorStop(1, mascot ? '#fffdfa' : '#ffe996');
+      ctx.fillStyle = plumage;
+      ctx.strokeStyle = mascot ? '#adab9e' : '#d49838';
+      ctx.lineWidth = .008;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(.08, 0);
+      ctx.bezierCurveTo(.14, .14, .11, .33, -.07, .45);
+      ctx.quadraticCurveTo(-.10, .46, -.076, .36);
+      ctx.quadraticCurveTo(-.22, .48, -.17, .315);
+      ctx.quadraticCurveTo(-.29, .39, -.23, .245);
+      ctx.bezierCurveTo(-.33, .27, -.24, .10, -.17, .05);
+      ctx.quadraticCurveTo(-.055, -.035, .08, 0);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-.17, .315); ctx.quadraticCurveTo(-.10, .25, -.07, .18);
+      ctx.moveTo(-.076, .36); ctx.quadraticCurveTo(-.012, .29, .01, .21);
+      ctx.globalAlpha *= .6;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   function duckShape(duck, cx, cy, s, time, pose = 0, heading, shadow = true) {
     if (duck.egg) { drawEgg(duck, cx, cy, s, time); return; }
     const clock = performance.now() / 1000;
@@ -879,18 +915,14 @@
       k *= p < 1 ? .3 + .85 * Math.sin(p * Math.PI * .62) / Math.sin(Math.PI * .62) * (1 + .12 * Math.sin(p * Math.PI)) : 1;
     }
     ctx.save(); ctx.translate(cx, cy);
-    let twist = 0, stretch = 0;
-    if (duck === wigglingDuck) {
-      const p = (idleSeconds - idleWait) / wiggleDuration;
-      const envelope = Math.sin(Math.PI*p), sway = Math.sin(6*Math.PI*p)*envelope;
-      const hop = Math.abs(Math.sin(3*Math.PI*p))*envelope;
-      ctx.translate(sway*s*.11, -hop*s*.16);
-      twist = sway*.49; stretch = sway*.14;
-      pose = hop > .32 ? 2 : 1;
-    }
-    ctx.rotate(heading + Math.sin(time * 9 + cx) * .05 + twist);
-    ctx.scale(k*(1+stretch), k*(1-stretch));
+    const hinting = duck === hintDuck;
+    ctx.rotate(heading + (hinting ? 0 : Math.sin(time * 9 + cx) * .05));
+    ctx.scale(k, k);
     if (shadow) ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
+    if (hinting) {
+      const phase = (idleSeconds - idleWait) / hintDuration;
+      drawHintWings(s, m, phase);
+    }
     if (duckSprites.naturalWidth && duckSprites.complete) {
       // The atlas faces down. Align its bill with the puzzle's movement vector.
       ctx.rotate(-Math.PI / 2);
@@ -1071,7 +1103,7 @@
 
   function resetIdle() {
     idleSeconds = 0;
-    wigglingDuck = null;
+    hintDuck = null;
   }
 
   function updateIdle(dt) {
@@ -1081,10 +1113,10 @@
     }
     idleSeconds += dt;
     if (idleSeconds < idleWait) return;
-    if (idleSeconds >= idleWait + wiggleDuration) { resetIdle(); return; }
-    if (!wigglingDuck) {
+    if (idleSeconds >= idleWait + hintDuration) { resetIdle(); return; }
+    if (!hintDuck) {
       const free = R.freeDuck(board);
-      if (free) wigglingDuck = board.grid[free[1]][free[0]];
+      if (free) hintDuck = board.grid[free[1]][free[0]];
     }
   }
 
