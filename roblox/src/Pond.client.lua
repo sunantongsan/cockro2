@@ -1,0 +1,387 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("PotDuck")
+local Rules, Art, levels = require(shared:WaitForChild("Rules")), require(shared:WaitForChild("Artwork")), require(shared:WaitForChild("Levels"))
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local scale, pos = UDim2.fromScale, UDim2.fromOffset
+local color = Color3.fromHex
+local thai = string.sub(string.lower(player.LocaleId),1,2)=="th"
+local function tr(th,en) return thai and th or en end
+local ink,cream,gold = "124D49","FFF7DB","FFC44B"
+local function item(kind,parent,properties)
+    local obj=Instance.new(kind)
+    for k,v in pairs(properties or {}) do obj[k]=v end
+    obj.Parent=parent
+    return obj
+end
+local function frame(parent,name,x,y,w,h,fill,z)
+    return item("Frame",parent,{Name=name,Position=pos(x,y),Size=pos(w,h),BackgroundTransparency=fill and 0 or 1,
+        BorderSizePixel=0,BackgroundColor3=color(fill or "FFFFFF"),ZIndex=z or 1})
+end
+local function round(obj,r) item("UICorner",obj,{CornerRadius=UDim.new(0,r)}) end
+local function stroke(obj,c,w,a) return item("UIStroke",obj,{Color=color(c),Thickness=w,Transparency=a or 0,ApplyStrokeMode=Enum.ApplyStrokeMode.Border}) end
+local function gradient(obj,a,b) item("UIGradient",obj,{Rotation=90,Color=ColorSequence.new(color(a),color(b))}) end
+local function label(parent,name,words,x,y,w,h,size,fill,z,font)
+    return item("TextLabel",parent,{Name=name,Text=words,Position=pos(x,y),Size=pos(w,h),TextSize=size,
+        Font=font or Enum.Font.GothamBold,TextColor3=color(fill or ink),BackgroundTransparency=1,TextWrapped=true,ZIndex=z or 2})
+end
+local function outline(labelObj,c,a)
+    labelObj.TextStrokeColor3=color(c)
+    labelObj.TextStrokeTransparency=a
+end
+local function button(parent,name,words,x,y,w,h,action,primary)
+    local base=frame(parent,name,x,y+3,w,h,primary and "996429" or "43847B",8)
+    round(base,h/2)
+    local hit=item("TextButton",base,{Name="Action",Position=pos(0,-3),Size=scale(1,1),Text=words,TextSize=h>50 and 23 or 18,
+        Font=Enum.Font.GothamBold,TextColor3=color(primary and "613711" or ink),BackgroundColor3=Color3.new(1,1,1),
+        AutoButtonColor=true,BorderSizePixel=0})
+    round(hit,h/2)
+    gradient(hit,primary and "FFEF9A" or "FFFFEE",primary and "FFAD35" or "CEEDCB")
+    stroke(hit,primary and "FFF3A9" or "96CDB3",2)
+    hit.Activated:Connect(action)
+    return hit
+end
+local function tween(obj,seconds,properties,style,direction)
+    local motion=TweenService:Create(obj,TweenInfo.new(seconds,style or Enum.EasingStyle.Quad,direction or Enum.EasingDirection.Out),properties)
+    motion:Play()
+    return motion
+end
+local function picture(parent,name,x,y,w,h,z)
+    local holder=frame(parent,name,x,y,w,h,nil,z)
+    Art.draw(holder,name)
+    return holder
+end
+
+local gui=item("ScreenGui",playerGui,{Name="PotDuckPond",ResetOnSpawn=false,DisplayOrder=10,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+playerGui.ScreenOrientation=Enum.ScreenOrientation.Portrait
+local outer=frame(gui,"Water",0,0,1,1,"FFFFFF")
+outer.Size=scale(1,1)
+outer.ClipsDescendants=true
+gradient(outer,"194E46","073D43")
+local stage=frame(outer,"Pond",0,0,400,720,"408C86")
+stage.AnchorPoint=Vector2.new(.5,.5)
+stage.Position=scale(.5,.5)
+stage.ClipsDescendants=true
+local fit=item("UIScale",stage)
+local function resize()
+    local size=outer.AbsoluteSize
+    fit.Scale=math.max(.05,math.min(size.X/400,size.Y/720))
+end
+outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+resize()
+local scene
+local function screen(name)
+    if scene then scene:Destroy() end
+    scene=frame(stage,name,0,0,400,720,nil)
+    return scene
+end
+local function ping(pitch,volume)
+    local sound=item("Sound",SoundService,{SoundId="rbxasset://sounds/electronicpingshort.wav",PlaybackSpeed=pitch,Volume=volume or .18})
+    sound:Play()
+    Debris:AddItem(sound,2)
+end
+local function bubble(parent,x,y,r,fill,z)
+    local b=frame(parent,"Splash",x,y,r,r,fill,z)
+    b.AnchorPoint=Vector2.new(.5,.5)
+    round(b,r)
+    return b
+end
+local function ripple(parent,x,y)
+    local ring=bubble(parent,x,y,15,nil,7)
+    local edge=stroke(ring,"EEFFF0",2,.1)
+    tween(ring,.43,{Size=pos(57,34)})
+    tween(edge,.43,{Transparency=1})
+    Debris:AddItem(ring,.46)
+end
+local function confetti(parent)
+    local colors={"FFCD59","FF857D","AFF0CD","64CEFA","FFF7CA"}
+    for i=1,42 do
+        local x=(i*67)%400
+        local fleck=frame(parent,"Confetti",x,-(i*23)%145-145,4+i%5,7+i%9,colors[i%#colors+1],8)
+        round(fleck,2)
+        fleck.Rotation=i*17
+        tween(fleck,1.35+(i%7)*.15,{Position=pos(x+math.sin(i)*58,735),Rotation=i*17+210},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+        Debris:AddItem(fleck,2.6)
+    end
+end
+
+local index=1
+local state,history,board,hearts,stars,remaining,message,modal
+local visuals={}
+local locked=true
+local clock=0
+local best={}
+local start,home,openMenu,finish
+local function currentStars(i)
+    return math.max(best[i] or 0,player:GetAttribute("PondStars"..i) or 0)
+end
+local function nextIndex()
+    for i=1,#levels do if currentStars(i)==0 then return i end end
+    return 1
+end
+local function status()
+    hearts.Text=string.rep("♥ ",state.hearts)..string.rep("♡ ",3-state.hearts)
+    local rating=state.hearts==3 and 3 or (state.hearts>0 and 2 or 0)
+    stars.Text=string.rep("★",rating)..string.rep("☆",3-rating)
+    remaining.Text=tostring(state.left)
+end
+local function overlay()
+    if modal then modal:Destroy() end
+    modal=frame(scene,"Dialog",0,0,400,720,"102C35",15)
+    modal.Active=true
+    modal.BackgroundTransparency=.13
+    return modal
+end
+local function card(parent,y,h)
+    local box=frame(parent,"Card",25,y,350,h,"FFFAE3",2)
+    round(box,26)
+    stroke(box,"F6D18A",2)
+    return box
+end
+
+function home()
+    locked=true
+    board=nil
+    modal=nil
+    local s=screen("Welcome")
+    picture(s,"Welcome",0,0,400,720)
+    local title=label(s,"Title","Pot Duck",10,26,380,81,64,"FFDC82",3,Enum.Font.SourceSansBold)
+    outline(title,"634123",.03)
+    local subtitle=label(s,"Subtitle",tr("เป็ดหัวหม้อ","The Pot-Headed Duck"),10,108,380,45,30,"FFF6D1",3)
+    outline(subtitle,"235443",.15)
+    button(s,"Enter",tr("เริ่มเล่น","Play"),73,611,254,58,function() start(nextIndex()) end,true)
+end
+function openMenu()
+    if locked or modal then return end
+    locked=true
+    local panel=card(overlay(),224,268)
+    label(panel,"Heading",tr("พักที่ริมบ่อ","Pond break"),0,24,350,43,28)
+    button(panel,"Resume",tr("เล่นต่อ","Resume"),52,90,246,48,function()
+        modal:Destroy(); modal=nil; locked=false; clock=os.clock()
+    end,true)
+    button(panel,"Home",tr("กลับหน้าแรก","Home"),52,165,246,46,home,false)
+end
+function finish(won)
+    locked=true
+    local panel=overlay()
+    if won then
+        local rating=Rules.stars(state)
+        best[index]=math.max(currentStars(index),rating)
+        shared:WaitForChild("Finish"):FireServer(index,history)
+        local mascot=picture(panel,"Celebration",79,105,242,242,3)
+        local bob=item("UIScale",mascot)
+        tween(bob,.45,{Scale=1.055},Enum.EasingStyle.Back)
+        local headline=label(panel,"Heading",tr("ผ่านด่าน ","Pond cleared  ")..index,0,360,400,55,34,"FFF5CA",5)
+        outline(headline,"294641",.25)
+        label(panel,"Stars",string.rep("★",rating)..string.rep("☆",3-rating),0,416,400,62,47,gold,5)
+        local last=index==#levels
+        button(panel,"Continue",last and tr("กลับหน้าแรก","Back to pond") or tr("ด่านต่อไป","Next pond"),65,523,270,55,function()
+            if last then home() else start(index+1) end
+        end,true)
+        confetti(panel)
+        for n=1,3 do task.delay(n*.09,function() if scene and panel.Parent then ping(1+n*.21,.20) end end) end
+    else
+        local box=card(panel,223,260)
+        label(box,"Title",tr("หัวใจหมดแล้ว","Out of hearts"),5,23,340,54,29)
+        label(box,"Hearts","♡  ♡  ♡",5,86,340,42,29,"BC5360")
+        button(box,"Retry",tr("ลองด่านนี้อีกครั้ง","Try this pond again"),30,161,290,54,function() start(index) end,true)
+    end
+end
+
+local function nudge(holder,d)
+    local original=holder.Position
+    tween(holder,.09,{Position=original+pos(d[1]*8,d[2]*8)})
+    task.delay(.10,function() if holder.Parent then tween(holder,.15,{Position=original}) end end)
+end
+local function flameTrail(target,bx,by,dx,dy)
+    for n=1,12 do
+        task.delay(.022*n,function()
+            if not target.Parent then return end
+            local distance=n*12
+            local puff=bubble(target,bx+dx*distance,by+dy*distance,22-(n%4)*3,n%2==0 and "FF802D" or "FFCF58",6)
+            tween(puff,.32,{Size=pos(2,2),BackgroundTransparency=1})
+            Debris:AddItem(puff,.36)
+        end)
+    end
+end
+local function tapped(id)
+    if locked or modal or not state.live[id] then return end
+    local record=visuals[id]
+    if record.busy then return end
+    clock=os.clock()
+    local duck=state.level.ducks[id]
+    local d=Rules.directions[duck.dir]
+    local result=Rules.tap(state,id)
+    if result=="ignore" then return end
+    table.insert(history,id)
+    status()
+    local owner=board
+    ripple(owner,record.x,record.y)
+    if result=="blocked" or result=="lost" then
+        record.busy=true
+        ping(.58,.18)
+        nudge(record.outer,d)
+        task.delay(.28,function() record.busy=false end)
+        message.Text=duck.mascot and tr("ให้ลูกเป็ดออกก่อนนะ","Let the ducklings out first") or tr("มีตัวขวางทางอยู่","That path is blocked")
+        if result=="lost" then
+            locked=true
+            task.delay(.30,function() if board==owner then finish(false) end end)
+        end
+        return
+    end
+    record.outer.ZIndex=8
+    record.hit.Visible=false
+    local run=record.outer
+    local dst=run.Position+pos(d[1]*500,d[2]*560)
+    local won=result=="won"
+    if won then
+        locked=true
+        message.Text=tr("เป็ดหัวหม้อออกตัว!","Go, Pot Duck!")
+        local finger=label(owner,"Flick","☞",record.x-47,record.y-58,56,57,44,"FFCF86",10)
+        outline(finger,"8A522A",.12)
+        tween(finger,.20,{Position=pos(record.x-22,record.y-30),Rotation=-18},Enum.EasingStyle.Back)
+        Debris:AddItem(finger,.23)
+    else
+        message.Text=state.left==0 and tr("แตะเป็ดหัวหม้อเป็นตัวสุดท้าย!","Tap Pot Duck to finish!") or tr("แตะเป็ดที่ทางข้างหน้าว่าง","Tap a duck with a clear path")
+    end
+    ping(won and 1.7 or 1.18,.13)
+    task.delay(won and .22 or 0,function()
+        if not run.Parent then return end
+        if won then flameTrail(owner,record.x,record.y,d[1],d[2]) end
+        tween(run,won and .58 or .54,{Position=dst},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+        Debris:AddItem(run,.64)
+        if won then task.delay(.69,function() if board==owner then finish(true) end end) end
+    end)
+end
+
+local function fences(level,cell,w,h)
+    if not level.gates then return end
+    for dir,d in pairs(Rules.directions) do
+        local side=d[1]~=0
+        for lane=1,(side and level.rows or level.cols) do
+            local open=table.find(level.gates[dir],lane)
+            local x=side and (d[1]<0 and 0 or w) or (lane-.5)*cell
+            local y=side and (lane-.5)*cell or (d[2]<0 and 0 or h)
+            if open then
+                local mark=label(board,"Exit","⌃",x-13+d[1]*10,y-13+d[2]*10,26,26,22,"E6FFE2",4)
+                mark.Rotation=dir=="up" and 0 or dir=="down" and 180 or dir=="left" and -90 or 90
+                outline(mark,"1B6865",.10)
+            else
+                local ww,hh=side and 7 or cell*.88,side and cell*.88 or 7
+                local rail=frame(board,"Bamboo",x-ww/2,y-hh/2,ww,hh,"FFC77D",4)
+                round(rail,4);stroke(rail,"865632",2)
+                bubble(board,x+(side and 0 or ww*.46),y+(side and hh*.46 or 0),9,"BD8B4E",5)
+            end
+        end
+    end
+end
+function start(i)
+    if not levels[i] then return end
+    index=i
+    local level=levels[i]
+    local s=screen("Pond"..i)
+    state=Rules.begin(level); history={}; visuals={}
+    locked=true; modal=nil
+    picture(s,"Lotus",0,0,400,720)
+    button(s,"Menu","☰",16,19,47,43,openMenu,false)
+    local title=label(s,"Level",tr("ด่าน ","Level ")..i,75,14,250,54,36)
+    outline(title,"E9FFE9",.22)
+    local counter=frame(s,"Remaining",307,20,78,42,"FFEFCA",3)
+    round(counter,18);stroke(counter,"8CC8A8",2)
+    picture(counter,"Duck",6,5,32,32)
+    remaining=label(counter,"Count","",38,2,34,38,23)
+    hearts=label(s,"Hearts","",66,65,147,38,26,"F34E57")
+    stars=label(s,"Stars","",204,65,125,38,24,gold)
+    outline(hearts,"FEF3CF",.13);outline(stars,"95632A",.18)
+    message=label(s,"Hint",tr("แตะเป็ดที่ทางข้างหน้าว่าง","Tap a duck with a clear path"),22,114,356,55,19,"0A5351")
+    outline(message,"E2FFF3",.20)
+    local cell=math.min(79,math.floor(390/(level.cols+.8)),math.floor(420/(level.rows+.8)))
+    local w,h=cell*level.cols,cell*level.rows
+    board=frame(s,"Nest",(400-w)/2,369-h/2,w,h,nil,4)
+    local owner=board
+    for y=1,level.rows do for x=1,level.cols do
+        local tile=frame(board,"WaterCell",(x-1)*cell+2,(y-1)*cell+2,cell-4,cell-4,"479F9F")
+        tile.BackgroundTransparency=.61
+        round(tile,9);stroke(tile,"C4F8DE",1.4,.35)
+    end end
+    fences(level,cell,w,h)
+    local restart=button(s,"Restart","↶",168,634,64,48,function() if not locked and not modal then start(i) end end,false)
+    restart.TextSize=34
+    for id,duck in ipairs(level.ducks) do
+        local x,y=(duck.x-.5)*cell,(duck.y-.5)*cell
+        local outerDuck=frame(board,"Duck"..id,x,y-88,cell,cell,nil,5)
+        outerDuck.AnchorPoint=Vector2.new(.5,.5)
+        local size=cell*(duck.mascot and 1.02 or .86)
+        local body=picture(outerDuck,duck.mascot and "Pot" or "Duck",cell/2,cell/2,size,size,3)
+        body.AnchorPoint=Vector2.new(.5,.5)
+        body.Rotation=Rules.directions[duck.dir][3]
+        local hit=item("TextButton",outerDuck,{Name="Tap",Size=scale(1,1),BackgroundTransparency=1,Text="",ZIndex=10})
+        local rec={outer=outerDuck,body=body,hit=hit,x=x,y=y,busy=false}
+        visuals[id]=rec
+        hit.Activated:Connect(function() tapped(id) end)
+        task.delay(id*.027,function()
+            if outerDuck.Parent then tween(outerDuck,.40,{Position=pos(x,y)},Enum.EasingStyle.Back) end
+        end)
+    end
+    status()
+    task.delay(.42+#level.ducks*.027,function()
+        if board==owner then locked=false;clock=os.clock() end
+    end)
+end
+
+-- The Android sheet includes a second pose that looks up at the player.
+task.spawn(function()
+    local cursor=0
+    while gui.Parent do
+        task.wait(3.3)
+        if board and not locked and not modal and #visuals>0 then
+            for _=1,#visuals do
+                cursor=cursor%#visuals+1
+                local rec=visuals[cursor]
+                if state.live[cursor] and rec.body.Parent and not rec.busy then
+                    local normal=state.level.ducks[cursor].mascot and "Pot" or "Duck"
+                    local resting=rec.body:FindFirstChild(normal)
+                    if resting then
+                        local face=Art.draw(rec.body,normal.."Look")
+                        resting.Visible=false
+                        task.delay(.7,function()
+                            if resting.Parent then resting.Visible=true end
+                            face:Destroy()
+                        end)
+                    end
+                    break
+                end
+            end
+        end
+    end
+end)
+task.spawn(function()
+    while gui.Parent do
+        task.wait(.45)
+        if board and board.Parent and not locked and not modal and os.clock()-clock>7 then
+            clock=os.clock()
+            for id,rec in ipairs(visuals) do
+                if Rules.free(state,id) and rec.body.Parent then
+                    local base=rec.body.Rotation
+                    local angle=8
+                    -- Two pale wings appear on the sides and fold back into the sprite.
+                    for _,side in ipairs({-1,1}) do
+                        local wing=bubble(rec.body,0,0,15,"FFF0AD",2)
+                        wing.Name="HintWing"
+                        wing.Position=scale(.5+side*.31,.54);wing.Rotation=side*32
+                        tween(wing,.23,{Position=scale(.5+side*.47,.48),Size=pos(19,9)})
+                        Debris:AddItem(wing,.48)
+                    end
+                    tween(rec.body,.13,{Rotation=base+angle})
+                    task.delay(.14,function() if rec.body.Parent then tween(rec.body,.17,{Rotation=base-angle}) end end)
+                    task.delay(.33,function() if rec.body.Parent then tween(rec.body,.18,{Rotation=base}) end end)
+                    break
+                end
+            end
+        end
+    end
+end)
+home()
