@@ -114,7 +114,7 @@
       }
       if (!best) break;
       const cell = cells.splice(best.i, 1)[0];
-      grid[cell.y][cell.x] = { dir: best.dir };
+      grid[cell.y][cell.x] = { dir: best.dir, order: placed };
       depths[cell.id] = best.depth + 1;
       occupied.delete(cell.id);
       longestChain = Math.max(longestChain, depths[cell.id]);
@@ -184,6 +184,55 @@
     }
   }
 
+  // Clockwise turn: up -> right -> down -> left.
+  const CW = { up: 'right', right: 'down', down: 'left', left: 'up' };
+  const CCW = { right: 'up', down: 'right', left: 'down', up: 'left' };
+  // A stubborn duck faces one way but turns clockwise before it runs.
+  const exitDir = duck => duck.stubborn ? CW[duck.dir] : duck.dir;
+
+  // Special ducks, added after the layout so every level keeps its solution:
+  //   sleepy   - the first tap only wakes it
+  //   stubborn - drawn turned back a quarter; it turns clockwise, then runs
+  //   egg      - blocks like a duck and hatches once all four neighbours are empty.
+  //              Only ducks whose neighbours all leave earlier in the solution become eggs.
+  function decorate(board) {
+    const { level, cols, rows, grid } = board;
+    if (level < 13) return;
+    const rand = rng(level * 7919 + 3);
+    const pool = [];
+    grid.forEach((row, y) => row.forEach((duck, x) => {
+      if (duck && !duck.mascot && duck.key === undefined) pool.push({ duck, x, y });
+    }));
+    const take = (count, ok) => {
+      for (let n = 0; n < count; n++) {
+        const options = pool.filter(c => !c.used && ok(c));
+        if (!options.length) return;
+        const pick = options[Math.floor(rand() * options.length)];
+        pick.used = true;
+        options.length = 0;
+        return pick;
+      }
+    };
+    const pickMany = (count, ok, apply) => { for (let n = 0; n < count; n++) { const c = take(1, ok); if (!c) return; apply(c); } };
+    if (level >= 24) {
+      pickMany(Math.min(1 + Math.floor((level - 24) / 8), 3), ({ duck, x, y }) =>
+        duck.order !== undefined && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => {
+          const n = grid[y + dy]?.[x + dx];
+          return !n || (!n.mascot && n.order !== undefined && n.order < duck.order && !n.egg);
+        }), ({ duck }) => { duck.egg = true; });
+    }
+    if (level >= 18) {
+      pickMany(Math.min(1 + Math.floor((level - 18) / 6), 4), c => !c.duck.egg,
+        ({ duck }) => { duck.stubborn = true; duck.dir = CCW[duck.dir]; });
+    }
+    pickMany(Math.min(1 + Math.floor((level - 13) / 6), 4), c => !c.duck.egg && !c.duck.stubborn,
+      ({ duck }) => { duck.sleepy = true; });
+  }
+
+  function hatchable(board, x, y) {
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => !board.grid[y + dy]?.[x + dx]);
+  }
+
   function closedLock(board, dir, lane) {
     return board.locks?.find(lock => lock.dir === dir && lock.lane === lane
       && board.grid[lock.y][lock.x]);
@@ -199,15 +248,17 @@
       if (candidate.score > best.score) best = candidate;
     }
     if (useLocks && level >= 10) addLocks(best.board);
+    if (useLocks) decorate(best.board);
     return best.board;
   }
 
   // Returns null if the duck can walk out, or the first cell that blocks it.
   function blocker(board, x, y) {
-    const duck = board.grid[y][x];
-    for (const [cx, cy] of path(board.cols, board.rows, x, y, duck.dir)) if (board.grid[cy][cx]) return [cx, cy];
-    if (!hasExit(board, x, y, duck.dir) || closedLock(board,duck.dir,laneOf(x,y,duck.dir))) {
-      const [dx, dy] = DIRS[duck.dir];
+    const duck = board.grid[y][x], dir = exitDir(duck);
+    if (duck.egg) return [x, y];
+    for (const [cx, cy] of path(board.cols, board.rows, x, y, dir)) if (board.grid[cy][cx]) return [cx, cy];
+    if (!hasExit(board, x, y, dir) || closedLock(board,dir,laneOf(x,y,dir))) {
+      const [dx, dy] = DIRS[dir];
       return [dx ? (dx > 0 ? board.cols : -1) : x, dy ? (dy > 0 ? board.rows : -1) : y];
     }
     return null;
@@ -222,13 +273,13 @@
   function freeDuck(board) {
     for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) {
       const d = board.grid[y][x];
-      if (d && !d.mascot && !blocker(board, x, y)) return [x, y];
+      if (d && !d.mascot && !d.egg && !blocker(board, x, y)) return [x, y];
     }
-    for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) if (board.grid[y][x]) return [x, y];
+    for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) if (board.grid[y][x] && !board.grid[y][x].egg) return [x, y];
     return null;
   }
 
   function stars(bumps) { return bumps === 0 ? 3 : bumps <= 2 ? 2 : 1; }
 
-  window.DuckRules = { DIRS, hasExit, closedLock, path, generate, blocker, ducklingsLeft, freeDuck, stars };
+  window.DuckRules = { DIRS, CW, exitDir, hatchable, hasExit, closedLock, path, generate, blocker, ducklingsLeft, freeDuck, stars };
 })();

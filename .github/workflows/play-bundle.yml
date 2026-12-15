@@ -2,7 +2,7 @@ name: Pot Duck Google Play bundle
 on:
   workflow_dispatch:
   push:
-    branches: ['release/pot-duck-5.0.0']
+    branches: ['release/pot-duck-5.0.1']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
         run: |
           bash android/prepare-assets.sh
           gradle -p android --no-daemon -PpotDuckPlay=true bundleRelease
+          unzip -p android/build/outputs/bundle/release/*.aab base/root/META-INF/androidx.activity_activity.version | grep -Fx 1.11.0
       - uses: actions/upload-artifact@v4
         with:
           name: PotDuck-Google-Play

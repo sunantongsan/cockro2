@@ -14,8 +14,8 @@ android {
         resValue 'string', 'interstitial_id', playStore ? 'ca-app-pub-4585492700643566/8279583607' : 'ca-app-pub-3940256099942544/1033173712'
         minSdk 24
         targetSdk (playStore ? 36 : 35)
-        versionCode (playStore ? 116 : 9)
-        versionName (playStore ? '5.0.0' : '0.9-test')
+        versionCode (playStore ? 117 : 9)
+        versionName (playStore ? '5.0.1' : '0.9-test')
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
@@ -26,6 +26,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.activity:activity:1.11.0'
     implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     implementation 'com.google.android.gms:play-services-ads:24.5.0'
 }

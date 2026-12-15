@@ -4,20 +4,82 @@
   const canvas = $('board'), ctx = canvas.getContext('2d');
   const KEY = 'potduck.v1';
   const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+  const spriteSize = 256;
 
   const duckSprites = new Image();
   duckSprites.src = 'ducks.webp';
-  const spriteSize = 256;
+  // Sleepy ducks use a dimmed copy of the duckling row, made once. A canvas filter on every
+  // frame was the main cause of lag on later levels, where sleepy ducks first appear.
+  let sleepySprites = null;
+  function bakeSleepy() {
+    const c = document.createElement('canvas');
+    c.width = spriteSize * 3; c.height = spriteSize;
+    const g = c.getContext('2d');
+    if ('filter' in g) g.filter = 'brightness(.78) saturate(.55)';
+    g.drawImage(duckSprites, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+    if (!('filter' in g)) {
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = 'rgba(60,66,82,.3)'; g.fillRect(0, 0, c.width, c.height);
+    }
+    c.id = 'sleepy'; sleepySprites = c;
+  }
+  if (duckSprites.complete && duckSprites.naturalWidth) bakeSleepy();
+  else duckSprites.addEventListener('load', bakeSleepy, { once: true });
+  // Ducks are drawn from copies already shrunk to board size, one row of three poses each.
+  // Shrinking the 256px atlas for every duck on every frame was slow on big boards.
+  const shrunk = new Map();
+  function spriteRow(img, row, onScreen) {
+    const px = Math.max(8, Math.ceil(onScreen * boardDpr()));
+    const key = (img.src || img.id) + '|' + row + '|' + px;
+    let c = shrunk.get(key);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = px * 3; c.height = px;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      // Halve in steps so the small copy stays clean.
+      let src = img, sx = 0, sy = row * spriteSize, sw = spriteSize * 3, sh = spriteSize;
+      while (sh / 2 >= px * 1.5) {
+        const half = document.createElement('canvas');
+        half.width = Math.ceil(sw / 2); half.height = Math.ceil(sh / 2);
+        half.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, half.width, half.height);
+        src = half; sx = sy = 0; sw = half.width; sh = half.height;
+      }
+      g.drawImage(src, sx, sy, sw, sh, 0, 0, px * 3, px);
+      if (shrunk.size > 40) shrunk.clear();
+      shrunk.set(key, c);
+    }
+    return c;
+  }
+  // Phones report 3x or more; above 2x the board costs far more to draw and looks the same.
+  const boardDpr = () => Math.min(window.devicePixelRatio || 1, 2);
+  // Pot shop skins: one row per skin in pots.webp, same three poses as ducks.webp.
+  const POTS = [
+    ['silver', 'หม้อเงิน', 0], ['copper', 'หม้อทองแดง', 10], ['clay', 'หม้อดินเผา', 20],
+    ['gold', 'หม้อทอง', 40], ['jade', 'หม้อหยก', 60], ['sakura', 'หม้อซากุระ', 80], ['royal', 'หม้อราชา', 150],
+  ];
+  const potSprites = new Image();
+  potSprites.src = 'pots.webp';
+  // The five rows of outfits-board.webp follow this order.
+  const OUTFITS = [
+    { id: 'sailor', name: 'กะลาสีเรือน้อย', price: 6 },
+    { id: 'chef', name: 'เชฟขนมหวาน', price: 15 },
+    { id: 'pilot', name: 'นักบินผ้าพันคอฟ้า', price: 30 },
+    { id: 'wizard', name: 'จอมเวทดวงดาว', price: 60 },
+    { id: 'monarch', name: 'ราชันชุดทอง', price: 100 },
+  ];
+  const plain = { id: 'plain', name: 'ชุดดั้งเดิม', price: 0 };
+  const outfitSprites = new Image();
+  outfitSprites.src = 'outfits-board.webp';
 
-  let save = { level: 1, sound: true, stars: {} };
+  let save = { level: 1, sound: true, stars: {}, pot: 'silver', pots: ['silver'], spent: 0, bonus: 0, outfit: 'plain', outfits: [] };
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
   let board, bumps, leaving, effects, done, cell, ox, oy, W, H, tut = null;
 
-  const idleWait = 8, wiggleDuration = 1.32;
-  let idleSeconds = 0, wigglingDuck = null;
-  let hearts = 3, rewardRequest = 0, pendingReward = 0;
+  const idleWait = 8, hintDuration = 1.32;
+  let idleSeconds = 0, hintDuck = null;
+  let hearts = 3, rewardRequest = 0, pendingReward = 0, rewardKind = 'hearts';
+  let combo = 0, lastExit = 0, cheered = false;
 
   // Bundle the clips with the patch so the same sounds work offline.
   let audio, fanfare, celebrationId = 0;
@@ -27,7 +89,7 @@
     try {
       if (!audio) {
         audio = new (window.AudioContext || window.webkitAudioContext)();
-        for (const name of ['base-complete','pond-music']) {
+        for (const name of ['base-complete','pond-music','water-run','duck-drop','land','quack1']) {
           clips[name] = fetch(name + '.ogg').then(response => {
             if (!response.ok) throw Error('audio unavailable');
             return response.arrayBuffer();
@@ -92,6 +154,14 @@
     source.onended = () => { source.disconnect(); gain.disconnect(); if (source === fanfare) fanfare = null; };
     source.start(audio.currentTime + delay);
     if (token !== null) fanfare = source;
+  }
+  // Water effects can fire in bursts (a whole flock landing), so cap how often they sound.
+  const lastWater = {};
+  function waterSound(name, volume, gap, delay = 0) {
+    const now = performance.now();
+    if (now - (lastWater[name] || 0) < gap) return;
+    lastWater[name] = now;
+    sample(name, volume, .9 + Math.random() * .22, delay);
   }
   function stopCelebration() {
     celebrationId++;
@@ -194,6 +264,99 @@
   const windup = 0.24;
 
   let arrival = null;
+
+  // ---------- water spray ----------
+  // Positions are in cells; z is height above the water, so drops arc up and fall back.
+  let drops = [], foam = [];
+  function splashAt(x, y, count, power, size = 1) {
+    if (reducedMotion.matches) count = Math.ceil(count / 3);
+    for (let i = 0; i < count && drops.length < 450; i++) {
+      const a = Math.random() * Math.PI * 2, v = power * (.45 + Math.random() * .7);
+      drops.push({x, y, z: .02, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .75,
+        vz: power * (1.6 + Math.random() * 1.6), r: size * (.03 + Math.random() * .035), age: 0});
+    }
+    foam.push({x, y, age: 0, life: .55, size: .32 * size});
+  }
+  // A running duck throws spray back and to both sides of its path.
+  function sprayBehind(x, y, dx, dy, big) {
+    for (let i = 0; i < (big ? 4 : 3) && drops.length < 450; i++) {
+      const side = (Math.random() < .5 ? -1 : 1) * (.6 + Math.random() * 1.1);
+      const back = .4 + Math.random() * 1.2;
+      drops.push({x: x - dx * .25, y: y - dy * .25, z: .04,
+        vx: -dx * back + dy * side, vy: (-dy * back + dx * side) * .8,
+        vz: 1.2 + Math.random() * 1.6, r: (big ? .034 : .026) + Math.random() * .026, age: 0});
+    }
+    if (Math.random() < .35) foam.push({x: x - dx * .2, y: y - dy * .2, age: 0, life: .5, size: big ? .15 : .11});
+  }
+  function updateSpray(dt) {
+    for (const d of drops) {
+      d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 9.5 * dt;
+      if (d.z <= 0 && d.vz < 0 && !d.landed) {
+        d.landed = true;
+        if (d.r > .035 && foam.length < 160) foam.push({x: d.x, y: d.y, age: 0, life: .35, size: .07});
+      }
+    }
+    drops = drops.filter(d => !d.landed && d.age < 1.4);
+    for (const f of foam) f.age += dt;
+    foam = foam.filter(f => f.age < f.life);
+  }
+  function drawFoam() {
+    ctx.save();
+    for (const f of foam) {
+      const p = f.age / f.life, x = ox + f.x * cell, y = oy + f.y * cell;
+      ctx.globalAlpha = (1 - p) * .75;
+      ellipse(x, y, cell * f.size * (.5 + p), cell * f.size * (.36 + p * .7), null, '#e3fff6', Math.max(1, cell * .03 * (1 - p)));
+    }
+    ctx.restore();
+  }
+  // Two foam lines open out behind each runner, back towards where it started.
+  function drawWakes() {
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#ecfffa';
+    for (const l of leaving) {
+      if (!l.d) continue;
+      const [dx, dy] = R.DIRS[l.duck.dir], len = Math.min(l.d, 2.6);
+      // Fade as the runner leaves the pond edge.
+      const hx0 = l.x + .5 + dx * l.d, hy0 = l.y + .5 + dy * l.d;
+      const over = Math.max(-hx0, -hy0, hx0 - board.cols, hy0 - board.rows, 0);
+      const fade = Math.max(0, 1 - over / 1.1);
+      if (!fade) continue;
+      const hx = ox + (l.x + .5 + dx * (l.d - .18)) * cell, hy = oy + (l.y + .5 + dy * (l.d - .18)) * cell;
+      const spread = cell * (.12 + .2 * len / 2.6);
+      ctx.globalAlpha = .6 * fade; ctx.lineWidth = Math.max(1.5, cell * .045);
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        ctx.moveTo(hx, hy);
+        ctx.quadraticCurveTo(hx - dx * len * cell * .5 + dy * spread * side * .7, hy - dy * len * cell * .5 + dx * spread * side * .7,
+          hx - dx * len * cell + dy * spread * side, hy - dy * len * cell + dx * spread * side);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Spray is batched into a few paths: hundreds of separate fills per frame made busy moments stutter.
+  function drawDrops() {
+    if (!drops.length) return;
+    ctx.save();
+    const shadows = new Path2D(), bodies = new Path2D(), shines = new Path2D(), shells = [];
+    for (const d of drops) {
+      if (d.shell) { shells.push(d); continue; }
+      const x = ox + d.x * cell, y = oy + d.y * cell, r = Math.max(1.2, d.r * cell), top = y - d.z * cell;
+      shadows.moveTo(x + r * .9, y + 1); shadows.ellipse(x, y + 1, r * .9, r * .5, 0, 0, Math.PI * 2);
+      bodies.moveTo(x + r, top); bodies.ellipse(x, top, r, r * 1.12, 0, 0, Math.PI * 2);
+      shines.moveTo(x - r * .3 + r * .32, top - r * .35); shines.ellipse(x - r * .3, top - r * .35, r * .32, r * .26, 0, 0, Math.PI * 2);
+    }
+    ctx.globalAlpha = .28; ctx.fillStyle = '#0b4b55'; ctx.fill(shadows);
+    ctx.globalAlpha = .95; ctx.fillStyle = '#dffbff'; ctx.fill(bodies);
+    ctx.strokeStyle = 'rgba(90,190,210,.8)'; ctx.lineWidth = Math.max(.8, cell * .012); ctx.stroke(bodies);
+    ctx.fillStyle = '#fff'; ctx.fill(shines);
+    for (const d of shells) {
+      const x = ox + d.x * cell, y = oy + d.y * cell, r = Math.max(1.2, d.r * cell);
+      ctx.globalAlpha = Math.min(1, 1.6 - d.age) * .95;
+      ctx.fillStyle = '#fff4dc'; ctx.strokeStyle = '#b99a62'; ctx.lineWidth = Math.max(.8, r * .3);
+      ctx.beginPath(); ctx.moveTo(x - r, y - d.z * cell); ctx.lineTo(x + r * .2, y - d.z * cell - r * 1.2); ctx.lineTo(x + r, y - d.z * cell + r * .4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
   function beginArrival() {
     const flock = [];
     const middle = (board.cols-1)/2;
@@ -207,6 +370,7 @@
       end = Math.max(end, delay+.59+walk+.16);
       flock.push({duck,x,y,landX,landY,delay,walk});
     }));
+    if (flock.length) waterSound('duck-drop', .32, 300);
     return {flock,age:0,end};
   }
   function finishArrival() {
@@ -217,12 +381,13 @@
     stopCelebration();
     const prior = resume && save.nest;
     const restoring = prior && prior.level === level && Array.isArray(prior.removed) &&
-        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3;
+        Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3 &&
+        (level < 13 || prior.v === 2);
     board = R.generate(level, !restoring || prior.keyGates === true);
     const now = performance.now() / 1000;
-    for (const row of board.grid) for (const duck of row) {
-      if (duck) duck.nextGlance = now + 1 + Math.random() * 7;
-    }
+    board.grid.forEach((row, y) => row.forEach((duck, x) => {
+      if (duck) { duck.nextGlance = now + 1 + Math.random() * 7; duck.id = y * board.cols + x; }
+    }));
     hearts = 3; bumps = 0;
     if (restoring) {
       for (const id of prior.removed) {
@@ -230,8 +395,15 @@
         if (row && row[x] && !row[x].mascot) row[x] = null;
       }
       hearts = prior.hearts; bumps = prior.bumps;
+      for (const row of board.grid) for (const duck of row) {
+        if (!duck) continue;
+        if (prior.awake?.includes(duck.id)) { duck.sleepy = false; duck.woke = true; }
+        if (prior.turned?.includes(duck.id)) { duck.dir = R.CW[duck.dir]; duck.stubborn = false; duck.turned = true; }
+      }
+      hatchEggs(true);
     }
-    leaving = []; effects = []; resetIdle(); done = false;
+    combo = 0; lastExit = 0; cheered = false;
+    leaving = []; effects = []; drops = []; foam = []; resetIdle(); done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
     $('tip').textContent = board.locks?.length ? 'พาเป็ดที่มีกุญแจออก เพื่อเปิดประตูรูปเดียวกัน' : board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
@@ -241,6 +413,55 @@
     arrival = !restoring && !reducedMotion.matches ? beginArrival() : null;
     hud(); layout(); coach(); syncMusic();
     if (!resume) { delete save.nest; store(); }
+    introduceNewDucks();
+  }
+
+  // ---------- special ducks ----------
+  const NEW_DUCKS = [
+    ['sleepy', 'เป็ดขี้เซา 💤', 'เป็ดตัวที่มี Zz กำลังหลับอยู่\nแตะครั้งแรกเพื่อปลุก แล้วแตะอีกครั้งให้มันวิ่งออก\nการปลุกไม่เสียหัวใจ'],
+    ['stubborn', 'เป็ดดื้อ ↻', 'เป็ดที่มีลูกศรวงกลมสีส้ม จะหันขวาก่อน 1 ครั้งแล้วค่อยวิ่ง\nดูลูกศรให้ดี มันไม่ได้วิ่งไปทางที่หันหน้าอยู่!'],
+    ['egg', 'ไข่เป็ด 🥚', 'ไข่จะขวางทางเหมือนเป็ด\nพาเป็ดที่อยู่รอบไข่ทั้ง 4 ทิศออกให้หมด ไข่จะฟักเป็นลูกเป็ด'],
+  ];
+  function introduceNewDucks() {
+    save.seen = save.seen || [];
+    const present = new Set();
+    for (const row of board.grid) for (const d of row) {
+      if (d?.sleepy) present.add('sleepy'); if (d?.stubborn) present.add('stubborn'); if (d?.egg) present.add('egg');
+    }
+    const fresh = NEW_DUCKS.filter(([kind]) => present.has(kind) && !save.seen.includes(kind));
+    if (!fresh.length) return;
+    save.seen.push(...fresh.map(([kind]) => kind)); store();
+    const show = i => {
+      if (i >= fresh.length) return;
+      const [, title, body] = fresh[i];
+      dialog('เป็ดแบบใหม่! ' + title, null, body, 'เข้าใจแล้ว', () => show(i + 1));
+      $('dlgSound').hidden = true;
+    };
+    show(0);
+  }
+  function hatchEggs(silent) {
+    board.grid.forEach((row, y) => row.forEach((duck, x) => {
+      if (!duck?.egg || !R.hatchable(board, x, y)) return;
+      duck.egg = false;
+      if (silent) return;
+      duck.popStart = performance.now() / 1000;
+      for (let i = 0; i < 14 && drops.length < 450; i++) {
+        const a = Math.random() * Math.PI * 2, v = .6 + Math.random() * .9;
+        drops.push({x: x + .5, y: y + .5, z: .15, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .75,
+          vz: 1.8 + Math.random() * 1.6, r: .03 + Math.random() * .03, age: 0, shell: true});
+      }
+      say(x, y, 'ฟักแล้ว!');
+      sample('quack1', .4, 1.45);
+    }));
+  }
+  function mascotAt() {
+    for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) if (board.grid[y][x]?.mascot) return [x, y];
+    return null;
+  }
+  function mascotReact(text, hop) {
+    const m = mascotAt(); if (!m) return;
+    say(m[0], m[1], text);
+    effects.push({ kind: hop ? 'hop' : 'shake', x: m[0], y: m[1], t: 0 });
   }
 
   // ---------- tutorial: dark screen, a spotlight and a pointing hand ----------
@@ -272,9 +493,21 @@
   }
   function hud() {
     $('left').textContent = R.ducklingsLeft(board);
-    $('hearts').textContent = '♥'.repeat(hearts) + '♡'.repeat(3 - hearts);
-    $('hearts').setAttribute('aria-label', 'หัวใจ ' + hearts + ' จาก 3');
-    $('starsNow').textContent = '★'.repeat(R.stars(bumps)) + '☆'.repeat(3 - R.stars(bumps));
+    setMeter($('hearts'), hearts, 'หัวใจ', '♥');
+    setMeter($('starsNow'), R.stars(bumps), 'ดาว', '★');
+  }
+
+  function setMeter(meter, value, name, glyph) {
+    meter.setAttribute('aria-label', name + ' ' + value + ' จาก 3');
+    if (!meter.childElementCount) {
+      for (let i = 0; i < 3; i++) {
+        const icon = document.createElement('span');
+        icon.textContent = glyph;
+        icon.setAttribute('aria-hidden', 'true');
+        meter.appendChild(icon);
+      }
+    }
+    Array.from(meter.children).forEach((icon, i) => icon.classList.toggle('empty', i >= value));
   }
 
   function checkpoint() {
@@ -283,7 +516,11 @@
     board.grid.forEach((row,y) => row.forEach((duck,x) => {
       if (!duck) removed.push(y * board.cols + x);
     }));
-    save.nest = {level: board.level, keyGates: !!board.locks, hearts, bumps, removed}; store();
+    const awake = [], turned = [];
+    for (const row of board.grid) for (const d of row) {
+      if (d?.woke) awake.push(d.id); if (d?.turned) turned.push(d.id);
+    }
+    save.nest = {v: 2, level: board.level, keyGates: !!board.locks, hearts, bumps, removed, awake, turned}; store();
   }
 
   function loseHeart() {
@@ -302,7 +539,7 @@
     if (hearts || pendingReward) return;
     const ads = window.PotDuckAds;
     if (!ads || !ads.showRewarded) { showLoss('อัปเดตแอปเป็นรุ่น 0.7-test ขึ้นไปเพื่อดูวิดีโอ'); return; }
-    pendingReward = ++rewardRequest;
+    rewardKind = 'hearts'; pendingReward = ++rewardRequest;
     $('reward').disabled = true; $('dlgMain').disabled = true;
     $('dlgBody').textContent = 'กำลังเปิดวิดีโอ…';
     try { ads.showRewarded(pendingReward); } catch (e) { window.__potduckRewardDone(pendingReward, 0); }
@@ -311,6 +548,11 @@
   window.__potduckRewardDone = (request, status) => {
     if (!pendingReward || request !== pendingReward) return;
     pendingReward = 0; $('dlgMain').disabled = false;
+    if (rewardKind === 'stars') {
+      if (status === 2) { save.bonus = (save.bonus || 0) + VIDEO_STARS; save.vidCount = (save.vidCount || 0) + 1; store(); }
+      openShop(status === 2 ? 'ได้ ★ ' + VIDEO_STARS + ' แล้ว! มี ★ ' + wallet() : status === 1 ? 'ดูวิดีโอจนจบเพื่อรับดาว' : 'วิดีโอยังไม่พร้อม ลองใหม่อีกครั้ง');
+      return;
+    }
     if (status !== 2) {
       showLoss(status === 1 ? 'ดูวิดีโอจนจบเพื่อรับหัวใจ' : 'วิดีโอยังไม่พร้อม ลองอีกครั้งหรือเริ่มด่านใหม่');
       return;
@@ -334,22 +576,49 @@
     effects.push({ kind: 'ripple', x, y, t: 0 });
     if (duck.mascot && R.ducklingsLeft(board) > 0) {
       say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
-      loseHeart(); return;
+      combo = 0; loseHeart(); return;
+    }
+    if (duck.egg) {
+      say(x, y, 'ยังไม่ฟัก'); effects.push({ kind: 'shake', x, y, t: 0 }); return;
+    }
+    if (duck.sleepy) {
+      duck.sleepy = false; duck.woke = true; duck.nextGlance = performance.now() / 1000;
+      say(x, y, 'ตื่นแล้ว!'); effects.push({ kind: 'hop', x, y, t: 0 });
+      sample('quack1', .3, 1.2); checkpoint(); return;
+    }
+    if (duck.stubborn) {
+      duck.stubborn = false; duck.turned = true;
+      duck.dir = R.CW[duck.dir]; duck.turnStart = performance.now() / 1000;
     }
     const block = R.blocker(board, x, y);
     if (block) {
       const atGate = block[0] < 0 || block[0] >= board.cols || block[1] < 0 || block[1] >= board.rows;
       say(x, y, atGate ? 'ประตูยังล็อก' : 'ก้าบ!');
       effects.push({ kind: 'bump', x, y, t: 0 }, { kind: 'shake', x: block[0], y: block[1], t: 0 });
+      combo = 0;
+      if (!duck.mascot) mascotReact('โอ๊ะ!', false);
       loseHeart(); return;
     }
     board.grid[y][x] = null;
+    if (!duck.mascot) {
+      const now = performance.now();
+      combo = now - lastExit < 1100 ? combo + 1 : 1; lastExit = now;
+      if (combo >= 3) {
+        effects = effects.filter(e => e.kind !== 'combo');
+        effects.push({ kind: 'combo', x, y, text: 'ก้าบ x' + combo + '!', t: 0 });
+        sample('quack1', .32, Math.min(1 + .07 * (combo - 3), 1.6));
+      }
+      hatchEggs(false);
+      const left = R.ducklingsLeft(board);
+      if (left === 0) { mascotReact('ตาฉันแล้ว!', true); sample('quack1', .4, .9, .15); }
+      else if (left === 3 && !cheered) { cheered = true; mascotReact('อีกนิด!', true); }
+    }
     if (duck.key !== undefined) {
       const lock = board.locks[duck.key];
       const [dx,dy] = R.DIRS[lock.dir];
       effects.push({kind:'ripple', x:dx ? (dx<0 ? -.5 : board.cols-.5) : lock.lane,
         y:dy ? (dy<0 ? -.5 : board.rows-.5) : lock.lane, t:0});
-      paintPen(window.devicePixelRatio || 1);
+      paintPen(boardDpr());
       if (board.locks.every(gate => !board.grid[gate.y][gate.x])) $('tip').style.opacity = 0;
     }
     leaving.push({ duck, x, y, d: 0, age: 0 });
@@ -362,30 +631,61 @@
   function win() {
     const level = board.level, s = R.stars(bumps);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
-    delete save.nest; save.level = level + 1; store();
-    dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level)), true);
+    // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
+    delete save.nest; save.level = level + 1; save.adDue = true; store();
+    dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level), adAfter(level)), true);
     celebrate();
   }
 
-  function adThen(next) {
+  // The next level needs an internet connection, so the level ads can load.
+  // The installed shell answers every outside request from the page with 404,
+  // so the page can only read the phone's own network state.
+  const online = () => navigator.onLine !== false;
+  function offlineGate(next, withAd) {
+    dialog('ไม่มีอินเทอร์เน็ต', null,
+      'เชื่อมต่ออินเทอร์เน็ตก่อน\nจึงจะไปด่านต่อไปได้', 'ลองอีกครั้ง', () => adThen(next, withAd));
+    $('dlgSound').hidden = true;
+  }
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  // Resolves true if an ad actually played. An instant answer means none was loaded yet.
+  function playAd(ads) {
+    return new Promise(resolve => {
+      const asked = performance.now();
+      const finish = () => {
+        if (window.__potduckAdDone !== finish) return;
+        window.__potduckAdDone = null;
+        resolve(performance.now() - asked > 700);
+      };
+      window.__potduckAdDone = finish;
+      try { ads.showInterstitial(); } catch (e) { finish(); }
+    });
+  }
+  // Levels 1-3 run without ads. The internet check still applies to every level.
+  const adAfter = level => level >= 4;
+  async function adThen(next, withAd = true) {
     const ads = window.PotDuckAds;
-    if (!ads || !ads.showInterstitial) { next(); return; }
-    $('ad').hidden = false;
-    const finish = () => {
-      if (window.__potduckAdDone !== finish) return;
-      window.__potduckAdDone = null;
-      $('ad').hidden = true;
-      next();
-    };
-    window.__potduckAdDone = finish;
-    try { ads.showInterstitial(); } catch (e) { finish(); }
+    const go = () => { $('ad').hidden = true; delete save.adDue; store(); next(); };
+    if (!ads || !ads.showInterstitial) { go(); return; }
+    if (!online()) { offlineGate(next, withAd); return; }
+    if (!withAd) { go(); return; }
+    $('ad').hidden = false; syncMusic();
+    // A missed ad starts a new load in the shell, so give it a couple of short chances.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (await playAd(ads)) break;
+      if (!online()) { $('ad').hidden = true; offlineGate(next, withAd); return; }
+      if (attempt < 2) await wait(2000);
+    }
+    go();
   }
 
   // ---------- dialog ----------
   let onMain = null;
   function dialog(title, starCount, body, mainText, action, bowing) {
     $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
+    $('shop').hidden = true; $('shopBtn').hidden = true; $('starVideo').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);
+    $('wardrobe').hidden = !bowing;
+    if (bowing) openWardrobe();
     $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
@@ -397,9 +697,139 @@
   $('dlgMain').onclick = () => { stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); syncMusic(); };
   $('dlgSound').onclick = () => { save.sound = !save.sound; store(); syncMusic(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
   function menu() {
-    const total = Object.values(save.stars).reduce((a, b) => a + b, 0);
-    dialog('พักก่อน', null, 'ดาวที่สะสมได้ทั้งหมด ★ ' + total, 'เล่นต่อ', null);
-    $('rules').hidden = false; $('credits').hidden = false;
+    dialog('พักก่อน', null, 'ดาวที่ใช้ได้ ★ ' + wallet(), 'เล่นต่อ', null);
+    $('shopBtn').hidden = false; $('rules').hidden = false; $('credits').hidden = false;
+  }
+
+  // ---------- pot shop ----------
+  // Spendable stars: best stars per level, plus video and daily bonuses, minus what was spent.
+  const wallet = () => Object.values(save.stars).reduce((a, b) => a + b, 0) + (save.bonus || 0) - (save.spent || 0);
+  let previewOutfit = plain;
+  let boardOutfitRow = OUTFITS.findIndex(item => item.id === save.outfit);
+  function equipOutfit(item) {
+    save.outfit = item.id;
+    boardOutfitRow = OUTFITS.indexOf(item);
+  }
+  function portrait(item) {
+    if (item !== plain) return 'outfit-' + item.id + '.webp';
+    return save.pot && save.pot !== 'silver' ? 'wai-' + save.pot + '.webp' : 'pot-duck-wai.webp';
+  }
+  function preview(item) {
+    previewOutfit = item;
+    const wearing = save.outfit === item.id;
+    const owned = item === plain || save.outfits.includes(item.id);
+    const balance = wallet();
+    $('wai').src = portrait(item);
+    $('wai').alt = 'เป็ดหัวหม้อสวม' + item.name + ' ยกปีกไหว้';
+    $('outfitName').textContent = item.name;
+    $('outfitWallet').textContent = 'ดาวสะสม ★ ' + balance;
+    $('outfitStatus').textContent = wearing ? 'กำลังสวมใส่' : owned ? 'มีชุดนี้แล้ว' :
+      balance < item.price ? 'ขาดอีก ' + (item.price - balance) + ' ดาว' : 'กำลังลองชุด';
+    const action = $('outfitAction');
+    action.textContent = wearing ? '✓ ใส่อยู่' : owned ? 'สวมชุดนี้' : 'แลก ★ ' + item.price;
+    action.disabled = wearing || (!owned && balance < item.price);
+    for (const button of $('outfitChoices').children) {
+      button.setAttribute('aria-pressed', String(button.dataset.outfit === item.id));
+    }
+  }
+  function openWardrobe() {
+    const choices = $('outfitChoices');
+    choices.replaceChildren();
+    for (const item of [plain, ...OUTFITS]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.outfit = item.id;
+      button.setAttribute('aria-label', item.name);
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      thumb.src = portrait(item);
+      button.append(thumb);
+      button.onclick = () => preview(item);
+      choices.append(button);
+    }
+    preview(OUTFITS[boardOutfitRow] || plain);
+  }
+  $('outfitAction').onclick = () => {
+    const item = previewOutfit;
+    if (save.outfit === item.id) return;
+    if (item !== plain && !save.outfits.includes(item.id)) {
+      if (wallet() < item.price) return;
+      save.spent += item.price;
+      save.outfits.push(item.id);
+    }
+    equipOutfit(item);
+    store();
+    preview(item);
+    sample('quack1', .45, 1.1);
+  };
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const VIDEO_STARS = 3, VIDEOS_PER_DAY = 5;
+  function videosLeft() {
+    if (save.vidDay !== today()) { save.vidDay = today(); save.vidCount = 0; }
+    return VIDEOS_PER_DAY - (save.vidCount || 0);
+  }
+  function openShop(note) {
+    save.pots = save.pots || ['silver'];
+    dialog('แต่งหม้อเป็ดหัวหม้อ', null, note || 'ดาวที่ใช้ได้ ★ ' + wallet(), 'กลับ', menu);
+    $('dlgSound').hidden = true;
+    const shop = $('shop'); shop.replaceChildren(); shop.hidden = false;
+    POTS.forEach(([id, name, price], row) => {
+      const owned = save.pots.includes(id), card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'potCard' + (save.outfit === 'plain' && save.pot === id ? ' on' : '') + (owned ? '' : ' locked');
+      const thumb = document.createElement('canvas'); thumb.width = thumb.height = 128;
+      const draw = () => thumb.getContext('2d').drawImage(potSprites, 2 * spriteSize, row * spriteSize, spriteSize, spriteSize, 0, 0, 128, 128);
+      if (potSprites.complete) draw(); else potSprites.addEventListener('load', draw, { once: true });
+      const label = document.createElement('b'); label.textContent = name;
+      const tag = document.createElement('span');
+      tag.textContent = save.outfit === 'plain' && save.pot === id ? '✓ ใช้อยู่' : owned ? 'เลือกใช้' : id === 'royal' ? '★ ' + price + ' / เข้าเกม 7 วัน' : '★ ' + price;
+      card.append(thumb, label, tag);
+      card.onclick = () => {
+        if (owned) { save.pot = id; equipOutfit(plain); store(); openShop('ใส่' + name + 'แล้ว!'); return; }
+        if (wallet() < price) { openShop('ดาวยังไม่พอ ต้องใช้ ★ ' + price + ' (มี ★ ' + wallet() + ')'); return; }
+        save.spent = (save.spent || 0) + price; save.pots.push(id); save.pot = id; equipOutfit(plain); store();
+        sample('quack1', .45, 1.1);
+        openShop('ได้' + name + 'แล้ว! ใส่ให้เลย');
+      };
+      shop.append(card);
+    });
+    const left = videosLeft(), video = $('starVideo');
+    video.hidden = false; video.disabled = left <= 0;
+    video.textContent = left > 0 ? '🎬 ดูวิดีโอ +' + VIDEO_STARS + ' ★ (เหลือ ' + left + ' ครั้งวันนี้)' : 'วันนี้ดูวิดีโอครบแล้ว พรุ่งนี้มาใหม่นะ';
+  }
+  $('shopBtn').onclick = () => openShop();
+  $('starVideo').onclick = () => {
+    const ads = window.PotDuckAds;
+    if (pendingReward || videosLeft() <= 0) return;
+    if (!ads || !ads.showRewarded) { openShop('วิดีโอใช้ได้ในแอปบนมือถือเท่านั้น'); return; }
+    rewardKind = 'stars'; pendingReward = ++rewardRequest;
+    $('starVideo').disabled = true; $('dlgMain').disabled = true;
+    $('dlgBody').textContent = 'กำลังเปิดวิดีโอ…';
+    try { ads.showRewarded(pendingReward); } catch (e) { window.__potduckRewardDone(pendingReward, 0); }
+  };
+
+  // ---------- daily visit reward ----------
+  const DAILY = [1, 1, 2, 2, 3, 3, 'royal'];
+  function dailyVisit(then) {
+    const day = today();
+    if (save.lastDay === day) { then(); return; }
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    const yesterday = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
+    const firstEver = !save.lastDay && save.level === 1 && !save.tutorial;
+    save.streak = save.lastDay === yesterday ? (save.streak || 0) % 7 + 1 : 1;
+    save.lastDay = day;
+    if (firstEver) { store(); then(); return; }
+    const prize = DAILY[save.streak - 1];
+    let text;
+    save.pots = save.pots || ['silver'];
+    if (prize === 'royal' && !save.pots.includes('royal')) { save.pots.push('royal'); text = 'ได้หม้อราชา! ไปใส่ได้ที่เมนู → แต่งหม้อ'; }
+    else { const n = prize === 'royal' ? 5 : prize; save.bonus = (save.bonus || 0) + n; text = 'ได้ ★ ' + n + ' ไว้แลกหม้อใหม่'; }
+    store();
+    dialog('รางวัลเข้าเกม วันที่ ' + save.streak, null, text + '\nเข้าเกมทุกวัน ครบ 7 วันรับหม้อราชา', 'รับรางวัล', then);
+    $('dlgSound').hidden = true;
+    $('dlgStars').innerHTML = '<div class="streak">' + DAILY.map((p, i) =>
+      '<span class="' + (i < save.streak ? 'got' : '') + (i === save.streak - 1 ? ' today' : '') + '"><small>' + (i + 1) + '</small>' + (p === 'royal' ? '🍲' : '★' + p) + '</span>').join('') + '</div>';
+    sample('quack1', .35, 1.15);
   }
   $('credits').onclick = () => {
     dialog('เครดิตเสียง', null,
@@ -409,7 +839,8 @@
   };
   $('rules').onclick = () => {
     dialog('วิธีพาเป็ดออกจากคอก', null,
-      'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร' + (board.locks?.length ? '\nพาเป็ดที่มีกุญแจออกก่อน เพื่อเปิดประตูรูปเดียวกัน' : '') + '\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
+      'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร' + (board.locks?.length ? '\nพาเป็ดที่มีกุญแจออกก่อน เพื่อเปิดประตูรูปเดียวกัน' : '') + '\nเป็ดขี้เซา 💤 แตะปลุกก่อน · เป็ดดื้อ ↻ จะหันขวาก่อนวิ่ง · ไข่ 🥚 ฟักเมื่อรอบตัวว่าง' +
+      '\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
       'กลับไปเล่น', null);
     $('dlgSound').hidden = true;
   };
@@ -419,7 +850,7 @@
   window.addEventListener('gamebackground', stopCelebration);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopCelebration(); });
   $('menu').onclick = menu;
-  $('restart').onclick = () => start(board.level);
+  $('restart').onclick = () => { if (board && $('overlay').hidden) start(board.level); };
   document.addEventListener('pointerdown', resetIdle, true);
   document.addEventListener('visibilitychange', resetIdle);
   window.addEventListener('gamebackground', resetIdle);
@@ -429,12 +860,13 @@
   // ---------- layout & input ----------
   function layout() {
     const main = canvas.parentElement.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = boardDpr();
     cell = Math.floor(Math.min(main.width / (board.cols + 0.8), main.height / (board.rows + 0.8), 92));
     W = main.width; H = Math.min(main.height, cell * (board.rows + 0.8));
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    shrunk.clear();
     ox = (W - cell * board.cols) / 2; oy = (H - cell * board.rows) / 2;
     paintPen(dpr);
   }
@@ -461,27 +893,101 @@
     return 0;
   }
 
-  function duckShape(duck, cx, cy, s, time, pose = 0, heading = ANGLE[duck.dir], shadow = true) {
-    const m = duck.mascot, k = m ? 1.18 : 1;
+  function drawEgg(duck, cx, cy, s, time) {
+    const crack = duck.cracks || 0;
     ctx.save(); ctx.translate(cx, cy);
-    let twist = 0, stretch = 0;
-    if (duck === wigglingDuck) {
-      const p = (idleSeconds - idleWait) / wiggleDuration;
-      const envelope = Math.sin(Math.PI*p), sway = Math.sin(6*Math.PI*p)*envelope;
-      const hop = Math.abs(Math.sin(3*Math.PI*p))*envelope;
-      ctx.translate(sway*s*.11, -hop*s*.16);
-      twist = sway*.49; stretch = sway*.14;
-      pose = hop > .32 ? 2 : 1;
+    // An occasional wobble, stronger as the neighbours clear.
+    const w = Math.sin(time * 2.1 + cx) > .93 ? Math.sin(time * 40) * (.06 + crack * .05) : 0;
+    ellipse(0, s * .2, s * .24, s * .08, 'rgba(0,0,0,.16)');
+    ctx.rotate(w);
+    const g = ctx.createRadialGradient(-s * .08, -s * .12, s * .02, 0, 0, s * .32);
+    g.addColorStop(0, '#fffdf4'); g.addColorStop(.7, '#f6e8c6'); g.addColorStop(1, '#dcc391');
+    ctx.beginPath(); ctx.ellipse(0, 0, s * .22, s * .29, 0, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = '#b99a62'; ctx.lineWidth = Math.max(1, s * .025); ctx.stroke();
+    ctx.fillStyle = 'rgba(190,150,95,.55)';
+    for (const [sx, sy, sr] of [[-.09, -.12, .025], [.07, -.03, .02], [-.03, .1, .03], [.1, .13, .018], [.02, -.19, .017]]) {
+      ellipse(sx * s, sy * s, sr * s, sr * s * .8, 'rgba(190,150,95,.55)');
     }
-    ctx.rotate(heading + Math.sin(time * 9 + cx) * .05 + twist);
-    ctx.scale(k*(1+stretch), k*(1-stretch));
+    if (crack > 0) {
+      ctx.strokeStyle = '#7a5a32'; ctx.lineWidth = Math.max(1, s * .02); ctx.beginPath();
+      const zig = [[-.2, -.02], [-.12, -.08], [-.05, 0], [.03, -.09], [.1, -.01], [.2, -.07]];
+      const n = Math.ceil(zig.length * crack);
+      zig.slice(0, n).forEach(([zx, zy], i) => i ? ctx.lineTo(zx * s, zy * s) : ctx.moveTo(zx * s, zy * s));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // In duck-local coordinates the bill points right. The sprite covers the wing roots.
+  function drawHintWings(size, mascot, phase) {
+    const beats = reducedMotion.matches ? 1 : 3;
+    const spread = Math.sin(Math.PI * beats * phase) ** 2;
+    if (spread < .01) return;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(size, side * size);
+      ctx.translate(-.025, .12);
+      ctx.rotate(.65 * (1 - spread));
+      ctx.scale(1, .24 + .76 * spread);
+      const plumage = ctx.createLinearGradient(0, 0, -.05, .43);
+      plumage.addColorStop(0, mascot ? '#abb9c3' : '#d89321');
+      plumage.addColorStop(.48, mascot ? '#f3eee2' : '#ffcf53');
+      plumage.addColorStop(1, mascot ? '#fffdfa' : '#ffe996');
+      ctx.fillStyle = plumage;
+      ctx.strokeStyle = mascot ? '#adab9e' : '#d49838';
+      ctx.lineWidth = .008;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(.08, 0);
+      ctx.bezierCurveTo(.14, .14, .11, .33, -.07, .45);
+      ctx.quadraticCurveTo(-.10, .46, -.076, .36);
+      ctx.quadraticCurveTo(-.22, .48, -.17, .315);
+      ctx.quadraticCurveTo(-.29, .39, -.23, .245);
+      ctx.bezierCurveTo(-.33, .27, -.24, .10, -.17, .05);
+      ctx.quadraticCurveTo(-.055, -.035, .08, 0);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-.17, .315); ctx.quadraticCurveTo(-.10, .25, -.07, .18);
+      ctx.moveTo(-.076, .36); ctx.quadraticCurveTo(-.012, .29, .01, .21);
+      ctx.globalAlpha *= .6;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function duckShape(duck, cx, cy, s, time, pose = 0, heading, shadow = true) {
+    if (duck.egg) { drawEgg(duck, cx, cy, s, time); return; }
+    const clock = performance.now() / 1000;
+    if (heading === undefined) {
+      heading = ANGLE[duck.dir];
+      // A stubborn duck swings a quarter turn clockwise into its new heading.
+      if (duck.turnStart !== undefined) heading -= Math.PI / 2 * (1 - Math.min(1, (clock - duck.turnStart) / .22));
+    }
+    if (duck.sleepy) pose = 0;
+    const m = duck.mascot;
+    let k = m ? 1.18 : 1;
+    if (duck.popStart !== undefined) {
+      const p = Math.min(1, (clock - duck.popStart) / .35);
+      k *= p < 1 ? .3 + .85 * Math.sin(p * Math.PI * .62) / Math.sin(Math.PI * .62) * (1 + .12 * Math.sin(p * Math.PI)) : 1;
+    }
+    ctx.save(); ctx.translate(cx, cy);
+    const hinting = duck === hintDuck;
+    ctx.rotate(heading + (hinting ? 0 : Math.sin(time * 9 + cx) * .05));
+    ctx.scale(k, k);
     if (shadow) ellipse(-s * 0.02, s * 0.04, s * 0.36, s * 0.3, 'rgba(0,0,0,.15)');
+    if (hinting) {
+      const phase = (idleSeconds - idleWait) / hintDuration;
+      drawHintWings(s, m, phase);
+    }
     if (duckSprites.naturalWidth && duckSprites.complete) {
       // The atlas faces down. Align its bill with the puzzle's movement vector.
       ctx.rotate(-Math.PI / 2);
       const size = s * 0.86;
-      ctx.drawImage(duckSprites, pose * spriteSize, m ? spriteSize : 0, spriteSize, spriteSize,
-        -size / 2, -size / 2, size, size);
+      const skin = Math.max(0, POTS.findIndex(([id]) => id === save.pot));
+      let img = duckSprites, row = m ? 1 : 0;
+      if (duck.sleepy && !m && sleepySprites) { img = sleepySprites; row = 0; }
+      else if (m && boardOutfitRow >= 0 && outfitSprites.naturalWidth && outfitSprites.complete) { img = outfitSprites; row = boardOutfitRow; }
+      else if (m && potSprites.complete && potSprites.naturalWidth) { img = potSprites; row = skin; }
+      const sheet = spriteRow(img, row, size * k), px = sheet.height;
+      ctx.drawImage(sheet, pose * px, 0, px, px, -size / 2, -size / 2, size, size);
       ctx.restore();
       return;
     }
@@ -553,17 +1059,64 @@
     c.lineTo(.56,.23); c.moveTo(.29,0); c.lineTo(.29,.18); c.stroke(); c.restore();
   }
 
+  // A curved orange arrow from where the duck faces to where it will actually run.
+  function turnArrow(x, y, dir, time) {
+    const r = cell * .4, a0 = ANGLE[dir] + .35, a1 = ANGLE[dir] + Math.PI / 2 - .05;
+    const pulse = 1 + Math.sin(time * 4) * .04;
+    ctx.save(); ctx.translate(x, y); ctx.scale(pulse, pulse); ctx.lineCap = 'round';
+    for (const [w, c] of [[cell * .13, '#6b2d06'], [cell * .085, '#ff9b3d']]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.arc(0, 0, r, a0, a1); ctx.stroke();
+    }
+    const hx = Math.cos(a1) * r, hy = Math.sin(a1) * r, t = a1 + Math.PI / 2, n = a1;
+    const head = cell * .16;
+    ctx.beginPath();
+    ctx.moveTo(hx + Math.cos(t) * head, hy + Math.sin(t) * head);
+    ctx.lineTo(hx - Math.cos(t) * head * .25 + Math.cos(n) * head * .75, hy - Math.sin(t) * head * .25 + Math.sin(n) * head * .75);
+    ctx.lineTo(hx - Math.cos(t) * head * .25 - Math.cos(n) * head * .75, hy - Math.sin(t) * head * .25 - Math.sin(n) * head * .75);
+    ctx.closePath(); ctx.fillStyle = '#ff9b3d'; ctx.strokeStyle = '#6b2d06'; ctx.lineWidth = cell * .03; ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function snore(x, y, t) {
+    ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#f4f8ff'; ctx.strokeStyle = '#2a4a8a';
+    for (let i = 0; i < 2; i++) {
+      const p = ((t * .55 + i * .5) % 1);
+      ctx.globalAlpha = Math.sin(p * Math.PI);
+      ctx.font = '900 ' + Math.round(cell * (.24 + i * .08 + p * .06)) + 'px system-ui,sans-serif';
+      ctx.lineWidth = Math.max(2, cell * .05); ctx.lineJoin = 'round';
+      const tx = x + i * cell * .14 + p * cell * .1, ty = y - p * cell * .25 - i * cell * .1;
+      ctx.strokeText('z', tx, ty); ctx.fillText('z', tx, ty);
+    }
+    ctx.restore();
+  }
+
   function paintPen(dpr) {
     pondLayer.width = canvas.width; pondLayer.height = canvas.height;
     const c = pondLayer.getContext('2d');
     c.setTransform(dpr * cell, 0, 0, dpr * cell, dpr * ox, dpr * oy);
     const { cols, rows } = board;
-    c.fillStyle = 'rgba(15,59,64,.24)';
-    c.fillRect(0, 0, cols, rows);
-    c.strokeStyle = 'rgba(222,255,237,.23)'; c.lineWidth = .016; c.beginPath();
-    for (let x = 0; x <= cols; x++) { c.moveTo(x,0); c.lineTo(x,rows); }
-    for (let y = 0; y <= rows; y++) { c.moveTo(0,y); c.lineTo(cols,y); }
-    c.stroke();
+    // Paint one reusable water tile into the cached board layer at layout time.
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = Math.max(1, Math.ceil(cell * dpr));
+    const ink = tile.getContext('2d');
+    ink.scale(tile.width, tile.height);
+    const surface = ink.createLinearGradient(0, 0, 1, 1);
+    surface.addColorStop(0, 'rgba(212,255,238,.35)');
+    surface.addColorStop(.14, 'rgba(65,185,178,.22)');
+    surface.addColorStop(1, 'rgba(6,96,111,.28)');
+    ink.fillStyle = surface;
+    ink.strokeStyle = 'rgba(193,250,224,.58)';
+    ink.lineWidth = .018;
+    ink.beginPath();
+    ink.moveTo(.15, .025); ink.lineTo(.85, .025);
+    ink.quadraticCurveTo(.975, .025, .975, .15); ink.lineTo(.975, .85);
+    ink.quadraticCurveTo(.975, .975, .85, .975); ink.lineTo(.15, .975);
+    ink.quadraticCurveTo(.025, .975, .025, .85); ink.lineTo(.025, .15);
+    ink.quadraticCurveTo(.025, .025, .15, .025);
+    ink.fill(); ink.stroke();
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) c.drawImage(tile, x, y, 1, 1);
+    }
     if (!board.gates) return;
     // Draw the rim once per layout, with gaps exactly one lane wide.
     for (const [dir, [dx, dy]] of Object.entries(R.DIRS)) {
@@ -600,7 +1153,7 @@
 
   function resetIdle() {
     idleSeconds = 0;
-    wigglingDuck = null;
+    hintDuck = null;
   }
 
   function updateIdle(dt) {
@@ -610,10 +1163,10 @@
     }
     idleSeconds += dt;
     if (idleSeconds < idleWait) return;
-    if (idleSeconds >= idleWait + wiggleDuration) { resetIdle(); return; }
-    if (!wigglingDuck) {
+    if (idleSeconds >= idleWait + hintDuration) { resetIdle(); return; }
+    if (!hintDuck) {
       const free = R.freeDuck(board);
-      if (free) wigglingDuck = board.grid[free[1]][free[0]];
+      if (free) hintDuck = board.grid[free[1]][free[0]];
     }
   }
 
@@ -631,20 +1184,25 @@
       }
       ctx.restore();
     }
-    if (arrival) { drawArrival(time); drawCoach(time); return; }
+    drawFoam(); drawWakes();
+    if (arrival) { drawArrival(time); drawDrops(); drawCoach(time); return; }
     const offset = {};
     for (const e of effects) {
       const p = Math.sin(Math.PI * Math.min(e.t / 0.3, 1));
       if (e.kind === 'bump') { const d = board.grid[e.y][e.x]; if (d) { const [dx, dy] = R.DIRS[d.dir]; offset[e.x + ',' + e.y] = [dx * p * cell * 0.22, dy * p * cell * 0.22]; } }
       if (e.kind === 'shake') offset[e.x + ',' + e.y] = [Math.sin(e.t * 60) * cell * 0.05 * (1 - Math.min(e.t / 0.35, 1)), 0];
+      if (e.kind === 'hop') offset[e.x + ',' + e.y] = [0, -Math.sin(Math.PI * Math.min(e.t / .4, 1)) * cell * .22];
     }
     for (let y = 0; y < board.rows; y++) for (let x = 0; x < board.cols; x++) {
       const d = board.grid[y][x]; if (!d) continue;
+      if (d.egg) d.cracks = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy]) => !board.grid[y+dy]?.[x+dx]).length / 4;
       const positionKey = x + ',' + y;
       const pose = offset[positionKey] ? 0 : glancePose(d, time);
       const o = offset[positionKey] || [0, 0];
       duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, pose);
       if (d.key !== undefined) keyBadge(ctx,ox+(x+.78)*cell+o[0],oy+(y+.23)*cell+o[1],cell*.20,d.key);
+      if (d.stubborn) turnArrow(ox + (x + .5) * cell + o[0], oy + (y + .5) * cell + o[1], d.dir, time);
+      if (d.sleepy) snore(ox + (x + .66) * cell + o[0], oy + (y + .3) * cell + o[1], time + d.id);
     }
     for (const l of leaving) {
       const [dx, dy] = R.DIRS[l.duck.dir];
@@ -655,6 +1213,16 @@
       ctx.scale(1 + squeeze * (dy ? .13 : -.12), 1 + squeeze * (dx ? .13 : -.12));
       duckShape(l.duck, 0, 0, cell, time * 2, squeeze > .5 ? 1 : 0);
       ctx.restore();
+    }
+    drawDrops();
+    for (const e of effects) if (e.kind === 'combo') {
+      const p = Math.min(1, e.t / .18), a = 1 - Math.max(0, (e.t - .6) / .4);
+      const tx = Math.min(Math.max(ox + (e.x + .5) * cell, 80), W - 80), ty = oy + (e.y + .2) * cell - e.t * 34;
+      ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.translate(tx, ty); ctx.scale(.6 + .5 * p - .1 * p * p, .6 + .5 * p - .1 * p * p);
+      ctx.font = '900 ' + Math.round(Math.max(20, cell * .4)) + 'px system-ui,sans-serif'; ctx.textAlign = 'center';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, cell * .09); ctx.strokeStyle = '#7a3d00'; ctx.strokeText(e.text, 0, 0);
+      const g = ctx.createLinearGradient(0, -cell * .3, 0, 0); g.addColorStop(0, '#fff6b8'); g.addColorStop(1, '#ffb52e');
+      ctx.fillStyle = g; ctx.fillText(e.text, 0, 0); ctx.restore();
     }
     for (const e of effects) if (e.kind === 'say') {
       const a = 1 - Math.max(0, (e.t - 0.6) / 0.4);
@@ -698,19 +1266,38 @@
     const far = Math.max(board.cols, board.rows) + 2;
     for (const l of leaving) {
       l.age += dt;
+      const before = l.d;
       l.d = Math.max(0, l.age - windup) * 9;
+      const [dx, dy] = R.DIRS[l.duck.dir];
+      if (!before && l.d) {
+        splashAt(l.x + .5, l.y + .5, l.duck.mascot ? 16 : 9, .8, l.duck.mascot ? 1.3 : 1);
+        waterSound('water-run', l.duck.mascot ? .5 : .34, 60);
+      }
+      // Spray only while the runner is still over the pond (plus a little past the edge).
+      const px = l.x + .5 + dx * l.d, py = l.y + .5 + dy * l.d;
+      if (l.d && px > -.6 && py > -.6 && px < board.cols + .6 && py < board.rows + .6) {
+        l.sprayed = (l.sprayed || 0) + dt;
+        while (l.sprayed > .028) { l.sprayed -= .028; sprayBehind(px, py, dx, dy, l.duck.mascot); }
+      }
       if (l.duck.mascot && l.d >= (R.path(board.cols, board.rows, l.x, l.y, l.duck.dir).length + 1)) {
         l.d = far;
         win();
       }
     }
     leaving = leaving.filter(l => l.d < far);
-    effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' ? 1 : 0.4));
+    effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' || e.kind === 'combo' ? 1 : 0.4));
     if (!document.hidden && $('overlay').hidden && $('ad').hidden && arrival) {
       arrival.age += dt;
+      for (const f of arrival.flock) {
+        if (f.splashed || arrival.age - f.delay < .41) continue;
+        f.splashed = true;
+        splashAt(f.landX + .5, f.landY + .52, f.duck.mascot ? 22 : 12, f.duck.mascot ? 1.25 : .9, f.duck.mascot ? 1.4 : 1);
+        waterSound('land', f.duck.mascot ? .55 : .3, f.duck.mascot ? 0 : 75);
+      }
       if (arrival.age >= arrival.end) finishArrival();
     }
     if (!document.hidden) drawSalutes(dt);
+    if (!document.hidden) updateSpray(dt);
     updateIdle(dt);
     draw(now / 1000);
     requestAnimationFrame(frame);
@@ -721,11 +1308,16 @@
     if ($('welcome').hidden) return;
     $('welcome').hidden = true;
     document.body.classList.remove('atWelcome');
-    start(save.level, true);
-    if (!hearts) showLoss();
-    last = performance.now();
-    requestAnimationFrame(frame);
     document.body.dataset.ready = '1';
+    const enter = () => {
+      start(save.level, true);
+      if (!hearts) showLoss();
+      last = performance.now();
+      requestAnimationFrame(frame);
+    };
+    // A level won before the app closed still owes its ad step.
+    $('level').textContent = save.level;
+    dailyVisit(() => { if (save.adDue) adThen(enter, adAfter(save.level - 1)); else enter(); });
   };
   fetch('patch.json', { cache: 'no-store' }).then(r => r.json()).then(j => { $('ver').textContent = 'แพตช์ ' + j.revision; }).catch(() => {});
   window.PotDuck = { tap, get board() { return board; }, start, menu };

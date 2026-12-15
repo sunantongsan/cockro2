@@ -6,20 +6,41 @@
 </div>
 <header>
   <button id="menu" class="round" aria-label="เมนู">☰</button>
-  <div class="title"><small>ด่าน</small><b id="level">1</b></div>
-  <div class="count"><span>ลูกเป็ดในรัง</span><b id="left">0</b></div>
+  <div class="title">ด่าน <b id="level">1</b></div>
+  <div class="count"><span class="duck-face" aria-hidden="true"></span><span>ลูกเป็ดในรัง</span><b id="left">0</b></div>
+  <div class="status-row">
+    <span id="hearts" role="img" aria-live="polite"></span>
+    <span id="starsNow" role="img"></span>
+  </div>
 </header>
 <p id="tip">แตะลูกเป็ด มันจะเดินไปทางที่หันหน้า · ถ้ามีตัวขวาง จะเดินไม่ได้</p>
 <main><canvas id="board" aria-label="รังลูกเป็ด"></canvas><div id="coach" hidden></div></main>
 <footer>
-  <div class="bumps"><b id="hearts" aria-live="polite">♥♥♥</b><i id="starsNow">★★★</i></div>
-  <button id="restart" class="pill">↺ เริ่มใหม่</button>
+  <button id="restart" type="button" aria-label="เริ่มด่านนี้ใหม่">
+    <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="arrow-face" x1="0%" y1="0%" x2="45%" y2="100%">
+          <stop stop-color="#fff"/><stop offset=".48" stop-color="#fffbee"/><stop offset=".73" stop-color="#d1f5e9"/><stop offset="1" stop-color="#81cbbf"/>
+        </linearGradient>
+        <path id="arrow-shape" d="M36 5 Q38 4 38 7 L38 15 C57 14 71 26 71 44 C71 60 59 72 42 72 C25 72 12 61 11 46 Q10 43 14 42 L20 41 Q23 41 24 45 C26 55 33 61 43 60 C53 59 60 53 60 43 C60 32 50 25 38 26 L38 34 Q38 37 35 35 L16 23 Q13 21 16 19 Z"/>
+      </defs>
+      <use href="#arrow-shape" transform="translate(0 3)" fill="#247575" stroke="#185755" stroke-width="2" stroke-linejoin="round"/>
+      <use href="#arrow-shape" fill="url(#arrow-face)" stroke="#538f88" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M19 21 L35 10 M41 18 C53 18 63 24 67 34 M15 46 C16 53 20 58 24 61" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".92"/>
+    </svg>
+  </button>
 </footer>
 <canvas id="shade" hidden></canvas>
 <div id="ad" hidden><small>กำลังเปิดโฆษณา…</small></div>
 <div id="overlay" hidden><div id="celebration" aria-hidden="true"></div><section role="dialog" aria-labelledby="dlgTitle" aria-modal="true">
-  <img id="wai" src="pot-duck-wai.webp" alt="เป็ดหัวหม้อยกปีกไหว้" hidden><h2 id="dlgTitle"></h2><div id="dlgStars"></div><p id="dlgBody"></p>
+  <img id="wai" src="pot-duck-wai.webp" alt="เป็ดหัวหม้อยกปีกไหว้" hidden><h2 id="dlgTitle"></h2><div id="dlgStars"></div><p id="dlgBody"></p><div id="shop" hidden></div>
+  <div id="wardrobe" hidden>
+    <div class="closet-heading"><strong>แต่งตัวเป็ด</strong><span id="outfitWallet"></span></div>
+    <div id="outfitChoices" role="group" aria-label="เลือกชุดเพื่อลอง"></div>
+    <div class="fitting"><div><b id="outfitName"></b><small id="outfitStatus" aria-live="polite"></small></div>
+      <button id="outfitAction" type="button"></button></div>
+  </div>
   <button id="dlgMain" class="big"></button><button id="dlgSound" class="pill"></button>
-  <button id="reward" class="pill" hidden></button><button id="rules" class="pill" hidden>วิธีเล่น</button><button id="credits" class="pill" hidden>เครดิตเสียง</button><small id="ver"></small>
+  <button id="reward" class="pill" hidden></button><button id="starVideo" class="pill" hidden></button><button id="shopBtn" class="pill" hidden>🍲 แต่งหม้อเป็ดหัวหม้อ</button><button id="rules" class="pill" hidden>วิธีเล่น</button><button id="credits" class="pill" hidden>เครดิตเสียง</button><small id="ver"></small>
 </section></div>
 <script src="defense.js"></script><script src="game.js"></script></body></html>
