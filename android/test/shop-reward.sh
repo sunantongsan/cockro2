@@ -16,7 +16,11 @@ jar cf "$work/tests.jar" -C "$work/classes" .
 (cd "$work/dex" && zip -q -0 "$work/harness.apk" classes.dex)
 "$bt/zipalign" -f -p 4 "$work/harness.apk" "$work/aligned.apk"
 "$bt/apksigner" sign --ks "$work/test.jks" --ks-key-alias smoke --ks-pass pass:android --key-pass pass:android --out "$work/smoke.apk" "$work/aligned.apk"
-adb install "$work/smoke.apk"
+adb install --no-incremental "$work/smoke.apk"
+adb logcat -c
+adb logcat -v time -s PotDuckSmoke:I AndroidRuntime:E Ads:I UserMessagingPlatform:I chromium:E > "$work/device.log" &
+log_pid=$!
+trap 'kill "$log_pid" 2>/dev/null || true; tail -100 "$work/device.log"; rm -rf "$work"' EXIT
 adb shell am instrument -w -e revision "$(jq -r .revision play/patch.json)" dev.joi.smoke/dev.joi.smoke.ShopRewardRunner | tee "$work/result"
 adb logcat -d -s PotDuckSmoke:I AndroidRuntime:E Ads:I | tail -60
 grep -F 'SHOP_REWARD_OK +3' "$work/result"
