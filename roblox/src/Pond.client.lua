@@ -314,16 +314,60 @@ local function nudge(holder,d)
     tween(holder,.09,{Position=original+pos(d[1]*8,d[2]*8)})
     task.delay(.10,function() if holder.Parent then tween(holder,.15,{Position=original}) end end)
 end
-local function flameTrail(target,bx,by,dx,dy)
-    for n=1,12 do
-        task.delay(.022*n,function()
-            if not target.Parent then return end
-            local distance=n*12
-            local puff=bubble(target,bx+dx*distance,by+dy*distance,22-(n%4)*3,n%2==0 and "FF802D" or "FFCF58",6)
-            tween(puff,.32,{Size=pos(2,2),BackgroundTransparency=1})
-            Debris:AddItem(puff,.36)
-        end)
+-- The draw happens only after a legal exit, including the final mascot.
+local function animateExit(record,dir,destination,won)
+    local roll=math.random(1,5)
+    local run=record.outer
+    local size=run.Size.X.Offset
+    local dx,dy=dir[1],dir[2]
+    local duration=won and .58 or .54
+    if roll==3 or roll==4 then
+        local rocket=roll==4
+        duration=rocket and .40 or duration
+        -- Both layers ride behind the duck, so the exhaust stays attached
+        -- even on a slow frame or when the viewport changes scale.
+        local function exhaust(name,length,width,offset,fill,alpha)
+            local tail=frame(run,name,size*(.5-dx*offset),size*(.5-dy*offset),
+                size*length,size*width,fill,1)
+            tail.AnchorPoint=Vector2.new(.5,.5)
+            tail.Rotation=dy~=0 and 90 or 0
+            tail.BackgroundTransparency=alpha
+            round(tail,size)
+        end
+        if rocket then
+            exhaust("BlueExhaust",.97,.19,.75,"29ACFF",.20)
+            exhaust("JetCore",.70,.07,.64,"D7FCFF",0)
+        else
+            exhaust("Flame",.60,.30,.60,"FF702E",.08)
+            exhaust("FlameCore",.36,.16,.50,"FFE483",0)
+        end
+        local owner=run.Parent
+        for n=1,7 do
+            task.delay(n*duration/10,function()
+                if not run.Parent or not owner.Parent then return end
+                local side=((n%3)-1)*size*.085
+                local x=run.Position.X.Offset-dx*size*.48+dy*side
+                local y=run.Position.Y.Offset-dy*size*.48-dx*side
+                local radius=size*(rocket and .11 or (.18+n%2*.07))
+                local tint=rocket and "8DEBFF" or (n%2==0 and "FF7333" or "FFD356")
+                local spark=bubble(owner,x,y,radius,tint,6)
+                tween(spark,.21,{Position=pos(x-dx*size*.16,y-dy*size*.16-(rocket and 0 or size*.15)),
+                    Size=pos(2,2),BackgroundTransparency=1})
+                Debris:AddItem(spark,.23)
+            end)
+        end
+    elseif roll==5 then
+        -- Rotate the picture holder after takeoff. Touch targets and the exit lane stay put.
+        tween(run,duration,{Rotation=720},Enum.EasingStyle.Linear)
+        local ring=bubble(run,size*.5,size*.5,size*.88,nil,2)
+        ring.Name="SpinRing"
+        ring.Size=pos(size*.90,size*.57)
+        ring.Rotation=-23
+        local rim=stroke(ring,"E5FFF2",2,.23)
+        tween(rim,duration,{Transparency=1})
     end
+    tween(run,duration,{Position=destination},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+    Debris:AddItem(run,duration+.06)
 end
 local function tapped(id)
     if locked or modal or not state.live[id] then return end
@@ -389,9 +433,7 @@ local function tapped(id)
     quack(won and .85 or 1+(id%3)*.045)
     task.delay(won and .22 or 0,function()
         if not run.Parent then return end
-        if won then flameTrail(owner,record.x,record.y,d[1],d[2]) end
-        tween(run,won and .58 or .54,{Position=dst},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
-        Debris:AddItem(run,.64)
+        animateExit(record,d,dst,won)
         if won then task.delay(.69,function() if board==owner then finish(true) end end) end
     end)
 end
