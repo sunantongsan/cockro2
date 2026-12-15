@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PLAY = HERE.parent / "play"
 SRC = HERE / "src"
-COUNT = 3
+COUNT = 30
 
 
 def property_node(parent, kind, name, value):
@@ -47,10 +47,19 @@ process.stdout.write(JSON.stringify(levels));
     result = []
     for board in json.loads(data):
         level = {key: board[key] for key in ("cols", "rows")}
-        level["ducks"] = [
-            {"x": x+1, "y": y+1, "dir": duck["dir"], "mascot": bool(duck.get("mascot"))}
-            for y, row in enumerate(board["grid"]) for x, duck in enumerate(row) if duck
-        ]
+        ducks = []
+        for y, row in enumerate(board["grid"], 1):
+            for x, duck in enumerate(row, 1):
+                if duck:
+                    entry = {"x": x, "y": y, "dir": duck["dir"], "mascot": bool(duck.get("mascot"))}
+                    entry.update({k: True for k in ("sleepy", "egg", "stubborn") if duck.get(k)})
+                    if "key" in duck:
+                        entry["key"] = duck["key"] + 1
+                    ducks.append(entry)
+        level["ducks"] = ducks
+        level["locks"] = [{"dir": lock["dir"], "lane": lock["lane"] + 1, "key": lock["id"] + 1}
+                          for lock in board.get("locks", [])]
+        level["wakeTaps"] = sum(bool(d.get("sleepy")) for d in ducks)
         if "gates" in board:
             level["gates"] = {k: [lane + 1 for lane in v] for k, v in board["gates"].items()}
         result.append(level)

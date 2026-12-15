@@ -32,7 +32,7 @@ shared:WaitForChild("Finish").OnServerEvent:Connect(function(player,index,histor
     if not record or not record.ready or type(index)~="number" or index%1~=0 or not levels[index] then return end
     if index>1 and (record.best[tostring(index-1)] or 0)==0 then return end
     local level=levels[index]
-    if type(history)~="table" or #history<#level.ducks or #history>#level.ducks+2 then return end
+    if type(history)~="table" or #history<#level.ducks or #history>#level.ducks+level.wakeTaps+2 then return end
     local run=rules.begin(level)
     for _,id in ipairs(history) do
         if type(id)~="number" or not level.ducks[id] or rules.tap(run,id)=="ignore" then return end

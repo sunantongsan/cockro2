@@ -117,7 +117,19 @@ local function screen(name)
     resize()
     return scene
 end
+local music=item("Sound",SoundService,{Name="PondHop",SoundId="rbxassetid://96743404431614",Looped=true,Volume=.19})
+local muted=false
+local function playMusic()
+    if not muted and not music.IsPlaying then music:Play() end
+end
+local function quack(pitch)
+    if muted then return end
+    local sound=item("Sound",SoundService,{Name="DuckCall",SoundId="rbxassetid://127716723704499",Volume=.35,PlaybackSpeed=pitch})
+    sound:Play()
+    Debris:AddItem(sound,2)
+end
 local function ping(pitch,volume)
+    if muted then return end
     local sound=item("Sound",SoundService,{SoundId="rbxasset://sounds/electronicpingshort.wav",PlaybackSpeed=pitch,Volume=volume or .18})
     sound:Play()
     Debris:AddItem(sound,2)
@@ -186,6 +198,7 @@ local function card(parent,y,h)
 end
 
 function home()
+    music:Stop()
     locked=true
     board=nil
     modal=nil
@@ -199,12 +212,21 @@ end
 function openMenu()
     if locked or modal then return end
     locked=true
-    local panel=card(overlay(),224,268)
+    local panel=card(overlay(),192,335)
     label(panel,"Heading",tr("พักที่ริมบ่อ","Pond break"),0,24,350,43,28)
     button(panel,"Resume",tr("เล่นต่อ","Resume"),52,90,246,48,function()
         modal:Destroy(); modal=nil; locked=false; clock=os.clock()
     end,true)
-    button(panel,"Home",tr("กลับหน้าแรก","Home"),52,165,246,46,home,false)
+    local audioButton
+    local function soundText()
+        return muted and tr("เสียง: ปิด","Sound: off") or tr("เสียง: เปิด","Sound: on")
+    end
+    audioButton=button(panel,"Audio",soundText(),52,153,246,46,function()
+        muted=not muted
+        if muted then music:Stop() else playMusic() end
+        audioButton.Text=soundText()
+    end,false)
+    button(panel,"Home",tr("กลับหน้าแรก","Home"),52,224,246,46,home,false)
 end
 function finish(won)
     locked=true
@@ -255,13 +277,24 @@ local function tapped(id)
     if record.busy then return end
     clock=os.clock()
     local duck=state.level.ducks[id]
-    local d=Rules.directions[duck.dir]
+    if Rules.isEgg(state,id) then
+        message.Text=tr("เปิดช่องรอบไข่เพื่อให้ฟัก","Clear the cells around the egg")
+        return
+    end
+    local d=Rules.directions[Rules.exitDir(duck)]
     local result=Rules.tap(state,id)
     if result=="ignore" then return end
     table.insert(history,id)
     status()
     local owner=board
     ripple(owner,record.x,record.y)
+    if result=="wake" then
+        record.badge.Visible=false
+        message.Text=tr("เป็ดตื่นแล้ว","The duck is awake")
+        quack(1.18)
+        return
+    end
+    if duck.stubborn then record.body.Rotation=d[3];record.badge.Visible=false end
     if result=="blocked" or result=="lost" then
         record.busy=true
         ping(.58,.18)
@@ -273,6 +306,16 @@ local function tapped(id)
             task.delay(.30,function() if board==owner then finish(false) end end)
         end
         return
+    end
+    if duck.key then
+        local latch=owner:FindFirstChild("Lock"..duck.key)
+        if latch then latch:Destroy() end
+    end
+    for eggId,visual in ipairs(visuals) do
+        if visual.eggShell and visual.eggShell.Visible and not Rules.isEgg(state,eggId) then
+            visual.eggShell.Visible=false
+            visual.body.Visible=true
+        end
     end
     record.outer.ZIndex=8
     record.hit.Visible=false
@@ -289,7 +332,7 @@ local function tapped(id)
     else
         message.Text=state.left==0 and tr("แตะเป็ดหัวหม้อเป็นตัวสุดท้าย!","Tap Pot Duck to finish!") or tr("แตะเป็ดที่ทางข้างหน้าว่าง","Tap a duck with a clear path")
     end
-    ping(won and 1.7 or 1.18,.13)
+    quack(won and .85 or 1+(id%3)*.045)
     task.delay(won and .22 or 0,function()
         if not run.Parent then return end
         if won then flameTrail(owner,record.x,record.y,d[1],d[2]) end
@@ -314,6 +357,13 @@ local function fences(level,cell,w,h)
                     arm.Rotation=side*42
                     round(arm,2)
                 end
+                for _,lock in ipairs(level.locks) do
+                    if dir==lock.dir and lane==lock.lane then
+                        local seal=frame(board,"Lock"..lock.key,x-10,y-10,20,20,"925A2A",7)
+                        round(seal,5)
+                        label(seal,"Number",tostring(lock.key),0,0,20,20,15,"FFF7C1")
+                    end
+                end
                 mark.Rotation=dir=="up" and 0 or dir=="down" and 180 or dir=="left" and -90 or 90
             else
                 local ww,hh=side and 7 or cell*.88,side and cell*.88 or 7
@@ -327,12 +377,13 @@ end
 function start(i)
     if not levels[i] then return end
     index=i
+    playMusic()
     local level=levels[i]
     local s=screen("Pond"..i)
     state=Rules.begin(level); history={}; visuals={}
     locked=true; modal=nil
     button(s,"Menu",tr("เมนู","Menu"),10,19,64,43,openMenu,false)
-    local title=label(s,"Level",tr("ด่าน ","Level ")..i,75,14,250,54,36)
+    local title=label(s,"Level",tr("ด่าน ","Level ")..i.." / "..#levels,75,14,250,54,36)
     outline(title,"E9FFE9",.22)
     local counter=frame(s,"Remaining",307,20,78,42,"FFEFCA",3)
     round(counter,18);stroke(counter,"8CC8A8",2)
@@ -342,6 +393,9 @@ function start(i)
     stars=label(s,"Stars","",204,65,125,38,24,gold)
     outline(hearts,"FEF3CF",.13);outline(stars,"95632A",.18)
     message=label(s,"Hint",tr("แตะเป็ดที่ทางข้างหน้าว่าง","Tap a duck with a clear path"),22,114,356,55,19,"0A5351")
+    if #level.locks>0 then
+        message.Text=tr("พาเป็ดหมายเลขออก เพื่อเปิดประตูเลขเดียวกัน","Release numbered ducks to open matching gates")
+    end
     outline(message,"E2FFF3",.20)
     local cell=math.min(89,math.floor(390/(level.cols+.4)),math.floor(420/(level.rows+.8)))
     local w,h=cell*level.cols,cell*level.rows
@@ -365,15 +419,29 @@ function start(i)
         body.Rotation=Rules.directions[duck.dir][3]
         local hit=item("TextButton",outerDuck,{Name="Tap",Size=scale(1,1),BackgroundTransparency=1,Text="",ZIndex=10})
         local rec={outer=outerDuck,body=body,hit=hit,x=x,y=y,busy=false}
+        local badgeText=duck.key and tostring(duck.key) or (duck.sleepy and "Z" or (duck.stubborn and "+90" or nil))
+        if badgeText then
+            local badge=frame(outerDuck,"Mark",0,0,duck.stubborn and 26 or 18,17,duck.key and "925A2A" or "315F71",6)
+            round(badge,6)
+            label(badge,"Symbol",badgeText,0,0,duck.stubborn and 26 or 18,17,12,"FFF6D9")
+            rec.badge=badge
+        end
+        if duck.egg then
+            local egg=frame(outerDuck,"Egg",cell*.23,cell*.13,cell*.54,cell*.73,"FFF1C3",4)
+            round(egg,cell*.32);stroke(egg,"C99765",2)
+            rec.eggShell=egg
+            egg.Visible=Rules.isEgg(state,id)
+            body.Visible=not egg.Visible
+        end
         visuals[id]=rec
         hit.Activated:Connect(function() tapped(id) end)
-        task.delay(id*.027,function()
+        task.delay(math.min(id*.027,.64),function()
             if outerDuck.Parent then tween(outerDuck,.40,{Position=pos(x,y)},Enum.EasingStyle.Back) end
         end)
     end
     resize()
     status()
-    task.delay(.42+#level.ducks*.027,function()
+    task.delay(.42+math.min(#level.ducks*.027,.64),function()
         if board==owner then locked=false;clock=os.clock() end
     end)
 end

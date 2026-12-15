@@ -1,6 +1,6 @@
 # Pot Duck for Roblox
 
-A portrait puzzle with the first three ponds from the Android game. Open Pot-Duck-Roblox.rbxlx in Roblox Studio and press Play (F5). Tap ducklings in the direction of their bills, then tap the pot duck. A collision costs one of three hearts. The third pond has fenced lanes. Thai and English use the player's Roblox locale.
+A portrait puzzle with the first 30 ponds from the Android game. Open Pot-Duck-Roblox.rbxlx in Roblox Studio and press Play (F5). Tap ducklings in the direction of their bills, then tap the pot duck. A collision costs one of three hearts. Fenced lanes begin in pond 3, keyed gates in pond 10, and the later ponds add sleepy ducks, turning ducks and eggs. The music and duck calls can be muted in the pond menu. Thai and English use the player's Roblox locale.
 
 To save a private test, choose **File → Publish to Roblox** and create a new experience under your own account. Choose a new experience rather than selecting an existing place. Keep the audience private for the first test. Studio supports Windows and macOS.
 
