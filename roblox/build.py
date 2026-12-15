@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PLAY = HERE.parent / "play"
 SRC = HERE / "src"
-COUNT = 30
+COUNT = 60
 
 
 def property_node(parent, kind, name, value):
@@ -37,13 +37,7 @@ def lua(value):
 
 
 def load_levels():
-    program = """
-global.window = {};
-require(process.argv[1]);
-const levels = Array.from({length: Number(process.argv[2])}, (_,i)=>window.DuckRules.generate(i+1));
-process.stdout.write(JSON.stringify(levels));
-"""
-    data = subprocess.check_output(["node", "-e", program, str(PLAY / "defense.js"), str(COUNT)])
+    data = subprocess.check_output(["node", str(HERE / "levels.cjs")])
     result = []
     for board in json.loads(data):
         level = {key: board[key] for key in ("cols", "rows")}
@@ -63,6 +57,7 @@ process.stdout.write(JSON.stringify(levels));
         if "gates" in board:
             level["gates"] = {k: [lane + 1 for lane in v] for k, v in board["gates"].items()}
         result.append(level)
+    assert len(result) == COUNT
     return result
 
 
@@ -73,7 +68,7 @@ def build(path):
     object_node(root,"Workspace","Workspace")
     replicated, _ = object_node(root,"ReplicatedStorage","ReplicatedStorage")
     shared, _ = object_node(replicated,"Folder","PotDuck")
-    object_node(shared, "RemoteEvent","Finish")
+    object_node(shared, "RemoteFunction","PondAction")
     _, gui = object_node(root, "StarterGui", "StarterGui")
     property_node(gui, "token", "ScreenOrientation", 3)
     for name in ("Rules","Artwork"):

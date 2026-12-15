@@ -1,61 +1,108 @@
 local Players=game:GetService("Players")
-local RunService=game:GetService("RunService")
 local shared=game:GetService("ReplicatedStorage"):WaitForChild("PotDuck")
 local rules=require(shared:WaitForChild("Rules"))
 local levels=require(shared:WaitForChild("Levels"))
-local persistence=not RunService:IsStudio()
-local db=persistence and game:GetService("DataStoreService"):GetDataStore("PotDuckFirstPond_v1")
-local progress={}
+local http=game:GetService("HttpService")
+local db=not game:GetService("RunService"):IsStudio() and game:GetService("DataStoreService"):GetDataStore("PotDuckFirstPond_v1")
+local sessions={}
 Players.CharacterAutoLoads=false
 
-local function load(player)
-    if progress[player] then return end
-    local record={best={},ready=false}
-    progress[player]=record
-    if db then
-        local ok,data=pcall(function() return db:GetAsync(tostring(player.UserId)) end)
-        if ok and type(data)=="table" then
-            for i=1,#levels do record.best[tostring(i)]=math.clamp(tonumber(data[tostring(i)]) or 0,0,3) end
-        end
+-- Older saves contain only the best stars, indexed by level number.
+local function balance(data)
+    local earned=0
+    for i=1,#levels do
+        if (data[tostring(i)] or 0)>0 then earned=earned+rules.clearCoins end
     end
-    if not player.Parent then return end
-    for i=1,#levels do player:SetAttribute("PondStars"..i,record.best[tostring(i)] or 0) end
-    record.ready=true
+    return earned-(data.spent or 0)
+end
+local function publish(player,session,data)
+    session.data=data
+    for i=1,#levels do player:SetAttribute("PondStars"..i,data[tostring(i)] or 0) end
+    player:SetAttribute("PondCoins",balance(data))
     player:SetAttribute("PondReady",true)
 end
-Players.PlayerAdded:Connect(load)
-for _,p in ipairs(Players:GetPlayers()) do task.spawn(load,p) end
-Players.PlayerRemoving:Connect(function(p) progress[p]=nil end)
-
-shared:WaitForChild("Finish").OnServerEvent:Connect(function(player,index,history)
-    local record=progress[player]
-    if not record or not record.ready or type(index)~="number" or index%1~=0 or not levels[index] then return end
-    if index>1 and (record.best[tostring(index-1)] or 0)==0 then return end
-    local level=levels[index]
-    if type(history)~="table" or #history<#level.ducks or #history>#level.ducks+level.wakeTaps+2 then return end
-    local run=rules.begin(level)
-    for _,id in ipairs(history) do
-        if type(id)~="number" or not level.ducks[id] or rules.tap(run,id)=="ignore" then return end
-    end
-    if not run.finished then return end
-    local key=tostring(index)
-    local stars=rules.stars(run)
-    if stars<=(record.best[key] or 0) then return end
-    record.best[key]=stars
-    player:SetAttribute("PondStars"..index,stars)
+local function save(player,session,change)
+    local data
     if db then
-        local ok=false
-        for attempt=1,3 do
-            ok=pcall(function()
-                db:UpdateAsync(tostring(player.UserId),function(old)
-                    old=type(old)=="table" and old or {}
-                    old[key]=math.max(tonumber(old[key]) or 0,stars)
-                    return old
-                end)
-            end)
-            if ok then break end
-            task.wait(attempt)
-        end
-        if not ok then warn("Pot Duck: progress could not be saved for this session") end
+        data=db:UpdateAsync(tostring(player.UserId),function(old)
+            return change(old or {})
+        end)
+    else
+        data=change(session.data)
     end
-end)
+    if data then publish(player,session,data) end
+    return data
+end
+local function replay(level,history,paid)
+    if type(history)~="table" or #history>#level.ducks+level.wakeTaps+4 then return end
+    local state=rules.begin(level)
+    for i=1,#history do
+        local id=history[i]
+        if type(id)~="number" or not level.ducks[id] then return end
+        if paid and i<=#paid and paid[i]~=id then return end
+        local result=rules.tap(state,id)
+        if result=="ignore" then return end
+        if paid and i==#paid then
+            if result~="lost" then return end
+            state.hearts=1
+        end
+    end
+    return state
+end
+local function action(player,session,cmd,index,token,history)
+    if not session.data then
+        local data=db and db:GetAsync(tostring(player.UserId)) or {}
+        publish(player,session,data)
+    end
+    if cmd=="load" then return true end
+    if type(index)~="number" or not levels[index] then return false end
+    if index>1 and (session.data[tostring(index-1)] or 0)==0 then return false end
+    if cmd=="begin" then
+        session.round={index=index,token=http:GenerateGUID(false)}
+        return session.round.token
+    end
+    local round=session.round
+    if not round or token~=round.token or index~=round.index then return false end
+    if cmd=="buy" then
+        if round.done then return false end
+        if round.paid then return true end
+        local state=replay(levels[index],history)
+        if not state or state.hearts~=0 then return false end
+        local data=save(player,session,function(old)
+            if old.receipt~=token and balance(old)>=rules.heartCost then
+                old.spent=(old.spent or 0)+rules.heartCost
+                old.receipt=token
+            end
+            return old
+        end)
+        if data.receipt~=token then return false end
+        round.paid=table.clone(history)
+        return true
+    elseif cmd=="finish" then
+        if round.done then return true end
+        local state=replay(levels[index],history,round.paid)
+        if not state or not state.finished then return false end
+        local stars=rules.stars(state)
+        local key=tostring(index)
+        if stars>(session.data[key] or 0) then
+            save(player,session,function(old)
+                old[key]=math.max(old[key] or 0,stars)
+                return old
+            end)
+        end
+        round.done=true
+        return true
+    end
+    return false
+end
+Players.PlayerRemoving:Connect(function(player) sessions[player]=nil end)
+shared:WaitForChild("PondAction").OnServerInvoke=function(player,...)
+    local session=sessions[player]
+    if not session then session={}; sessions[player]=session end
+    if session.busy then return false end
+    session.busy=true
+    local ok,result=pcall(action,player,session,...)
+    session.busy=false
+    if not ok then warn("Pot Duck could not complete the requested save"); return false end
+    return result
+end

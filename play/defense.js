@@ -29,9 +29,9 @@
 
   // Build a level backwards from an empty nest: each duck is placed only where its way out is
   // still empty, so taking them away in the reverse order always works. Every level is solvable.
-  function openNest(level) {
+  function openNest(level, variation) {
     const { cols, rows } = size(level);
-    const rand = rng(level * 9973 + 7);
+    const rand = rng(level * 9973 + 7 + variation);
     const grid = Array.from({ length: rows }, () => Array(cols).fill(null));
     const mx = Math.floor((cols - 1) / 2), my = Math.floor((rows - 1) / 2);
     grid[my][mx] = { mascot: true, dir: DIR_NAMES[Math.floor(rand() * 4)] };
@@ -65,14 +65,14 @@
     return board.gates[dir].includes(DIRS[dir][0] ? y : x);
   }
 
-  function gatedNest(level, rand) {
+  function gatedNest(level, rand, extraLanes) {
     const { cols, rows } = size(level);
     const gates = { up: [], down: [], left: [], right: [] };
     const mx = Math.floor(cols / 2), my = Math.floor(rows / 2);
     // At least one open lane crosses the parent's cell.
     const rowOrder = [my, ...shuffledLanes(rows, rand).filter(y => y !== my)];
     const colOrder = shuffledLanes(cols, rand);
-    const fraction = 0.42 + 0.36 / (1 + level / 9);
+    const fraction = 0.42 + 0.36 / (1 + level / 9) + extraLanes;
     for (const y of rowOrder.slice(0, Math.ceil(rows * fraction))) {
       gates[rand() < 0.5 ? 'left' : 'right'].push(y);
     }
@@ -238,13 +238,14 @@
       && board.grid[lock.y][lock.x]);
   }
 
-  function generate(level, useLocks = true) {
-    if (level <= 2) return openNest(level);
-    const rand = rng(level * 9973 + 19);
-    let best = gatedNest(level, rand);
+  function generate(level, useLocks = true, variation = 0) {
+    if (level <= 2) return openNest(level, variation);
+    const rand = rng(level * 9973 + 19 + variation);
+    const extraLanes = variation ? (Math.floor(variation / 104729) % 4) * 0.036 : 0;
+    let best = gatedNest(level, rand, extraLanes);
     const variants = Math.min(8, 2 + Math.floor(level / 7));
     for (let n = 1; n < variants; n++) {
-      const candidate = gatedNest(level, rand);
+      const candidate = gatedNest(level, rand, extraLanes);
       if (candidate.score > best.score) best = candidate;
     }
     if (useLocks && level >= 10) addLocks(best.board);

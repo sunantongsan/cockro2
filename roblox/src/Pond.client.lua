@@ -159,6 +159,13 @@ local function confetti(parent)
     end
 end
 
+local remote=shared:WaitForChild("PondAction")
+local token,paid,working
+local function request(...)
+    local ok,result=pcall(remote.InvokeServer,remote,...)
+    return ok and result
+end
+local function coins() return player:GetAttribute("PondCoins") or 0 end
 local index=1
 local state,history,board,hearts,stars,remaining,message,modal
 local visuals={}
@@ -174,7 +181,7 @@ local function nextIndex()
     return 1
 end
 local function status()
-    hearts.Text=string.rep("♥ ",state.hearts)..string.rep("♡ ",3-state.hearts)
+    hearts.Text=string.rep("♥ ",state.hearts)..string.rep("♡ ",(paid and 4 or 3)-state.hearts)
     local rating=state.hearts==3 and 3 or (state.hearts>0 and 2 or 0)
     stars.Text=string.rep("★",rating)..string.rep("☆",3-rating)
     remaining.Text=tostring(state.left)
@@ -207,7 +214,16 @@ function home()
     outline(title,"634123",.03)
     local subtitle=label(s,"Subtitle",tr("เป็ดหัวหม้อ","The Pot-Headed Duck"),10,108,380,45,30,"FFF6D1",3)
     outline(subtitle,"235443",.15)
-    button(s,"Enter",tr("เริ่มเล่น","Play"),73,611,254,58,function() start(nextIndex()) end,true)
+    local enter
+    enter=button(s,"Enter",tr("เริ่มเล่น","Play"),73,611,254,58,function()
+        if working then return end
+        working=true
+        enter.Text=tr("กำลังโหลด…","Loading…")
+        local ready=request("load")
+        working=false
+        if ready then start(nextIndex()) end
+        if s.Parent then enter.Text=tr("ลองอีกครั้ง","Try again") end
+    end,true)
 end
 function openMenu()
     if locked or modal then return end
@@ -233,25 +249,63 @@ function finish(won)
     local panel=overlay()
     if won then
         local rating=Rules.stars(state)
-        best[index]=math.max(currentStars(index),rating)
-        shared:WaitForChild("Finish"):FireServer(index,history)
+        local first=currentStars(index)==0
+        local saved=request("finish",index,token,history)
+        if saved then best[index]=math.max(currentStars(index),rating) end
         local mascot=picture(panel,"Celebration",79,105,242,242,3)
         local bob=item("UIScale",mascot)
         tween(bob,.45,{Scale=1.055},Enum.EasingStyle.Back)
         local headline=label(panel,"Heading",tr("ผ่านด่าน ","Pond cleared  ")..index,0,360,400,55,34,"FFF5CA",5)
         outline(headline,"294641",.25)
         label(panel,"Stars",string.rep("★",rating)..string.rep("☆",3-rating),0,416,400,62,47,gold,5)
+        local reward=label(panel,"Reward","",10,479,380,40,19,"FFF5CA",5)
+        local function feedback()
+            reward.Text=saved and ((first and ("+"..Rules.clearCoins.."  ") or "")..tr("เหรียญสะสม ","Coins  ")..coins()) or tr("บันทึกไม่สำเร็จ กดเพื่อลองอีกครั้ง","Save failed. Tap below to retry")
+        end
+        feedback()
         local last=index==#levels
         button(panel,"Continue",last and tr("กลับหน้าแรก","Back to pond") or tr("ด่านต่อไป","Next pond"),65,523,270,55,function()
+            if working then return end
+            if not saved then
+                working=true
+                saved=request("finish",index,token,history)
+                working=false
+                feedback()
+                if not saved then return end
+                best[index]=math.max(currentStars(index),rating)
+            end
             if last then home() else start(index+1) end
         end,true)
         confetti(panel)
         for n=1,3 do task.delay(n*.09,function() if scene and panel.Parent then ping(1+n*.21,.20) end end) end
     else
-        local box=card(panel,223,260)
-        label(box,"Title",tr("หัวใจหมดแล้ว","Out of hearts"),5,23,340,54,29)
-        label(box,"Hearts","♡  ♡  ♡",5,86,340,42,29,"BC5360")
-        button(box,"Retry",tr("ลองด่านนี้อีกครั้ง","Try this pond again"),30,161,290,54,function() start(index) end,true)
+        local box=card(panel,195,324)
+        label(box,"Title",tr("หัวใจหมดแล้ว","Out of hearts"),5,18,340,52,29)
+        local wallet=label(box,"Balance",tr("เหรียญสะสม ","Coins  ")..coins(),5,76,340,40,21,"88601F")
+        if not paid then
+            local cost=Rules.heartCost
+            local buy=button(box,"Heart",tr("ต่อรอบนี้ +1 ♥  ·  ","Continue +1 ♥  ·  ")..cost..tr(" เหรียญ"," coins"),30,134,290,52,function()
+                if working then return end
+                working=true
+                local ok=request("buy",index,token,history)
+                working=false
+                if not ok then
+                    wallet.Text=coins()<cost and tr("เหรียญไม่พอ","More coins needed") or tr("ลองอีกครั้ง","Please try again")
+                    return
+                end
+                paid=true
+                state.hearts=1
+                modal:Destroy()
+                modal=nil
+                locked=false
+                clock=os.clock()
+                status()
+            end,true)
+            buy.AutoButtonColor=coins()>=cost
+        else
+            label(box,"Used",tr("ใช้หัวใจดวงที่ 4 แล้ว","Fourth heart used"),10,135,330,50,22,"BC5360")
+        end
+        button(box,"Retry",tr("เริ่มรอบใหม่ฟรี","Restart for free"),30,219,290,52,function() if not working then start(index) end end,false)
     end
 end
 
@@ -375,7 +429,18 @@ local function fences(level,cell,w,h)
     end
 end
 function start(i)
-    if not levels[i] then return end
+    if working or not levels[i] then return end
+    working=true
+    local newToken=request("begin",i)
+    working=false
+    if not newToken then
+        local panel=card(overlay(),240,195)
+        label(panel,"Error",tr("โหลดด่านไม่สำเร็จ","Could not load this pond"),5,24,340,54,24)
+        button(panel,"Retry",tr("ลองอีกครั้ง","Retry"),55,104,240,49,function() start(i) end,true)
+        return
+    end
+    token=newToken
+    paid=false
     index=i
     playMusic()
     local level=levels[i]

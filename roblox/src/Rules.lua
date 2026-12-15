@@ -1,4 +1,4 @@
-local Rules = {}
+local Rules = {heartCost=5, clearCoins=5}
 Rules.directions = {up={0,-1,180}, down={0,1,0}, left={-1,0,90}, right={1,0,-90}}
 
 function Rules.begin(level)
