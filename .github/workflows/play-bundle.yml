@@ -54,7 +54,14 @@ jobs:
           target: google_apis
           profile: pixel_2
           ram-size: 2048M
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-build: 12234392
+          emulator-options: -no-window -gpu off -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none -skin 480x800
           arch: x86_64
           disable-animations: true
           script: bash android/test/shop-reward.sh bundle/*.aab
+      - name: Diagnose emulator host failures
+        if: failure()
+        run: |
+          df -h /
+          free -h
+          sudo dmesg | grep -Ei 'qemu|oom|out of memory|killed process|segfault' | tail -40 || true

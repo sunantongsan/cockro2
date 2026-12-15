@@ -56,7 +56,10 @@ public final class ShopRewardRunner extends Instrumentation {
                 View root = game.getWindow().getDecorView();
                 Button enter = find(root, Button.class);
                 if (enter != null && enter.isEnabled() &&
-                        !"ตัวเลือกความเป็นส่วนตัว".contentEquals(enter.getText())) enter.performClick();
+                        !"ตัวเลือกความเป็นส่วนตัว".contentEquals(enter.getText())) {
+                    Log.i("PotDuckSmoke", "Pressing native start: " + enter.getText());
+                    enter.performClick();
+                }
                 WebView web = find(root, WebView.class);
                 if (web != null && web.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_AUTO) page = web;
             });
