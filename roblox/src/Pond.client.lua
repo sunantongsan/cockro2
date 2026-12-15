@@ -118,6 +118,11 @@ local function screen(name)
     return scene
 end
 local music=item("Sound",SoundService,{Name="PondHop",SoundId="rbxassetid://96743404431614",Looped=true,Volume=.19})
+local exitSounds={
+    Roll=item("Sound",SoundService,{Name="RollSplash",SoundId="rbxassetid://117685363522377",Volume=.63}),
+    Fire=item("Sound",SoundService,{Name="FlameRush",SoundId="rbxassetid://118513243598078",Volume=.61}),
+    Rocket=item("Sound",SoundService,{Name="RocketFlyby",SoundId="rbxassetid://77571614486110",Volume=.59}),
+}
 local muted=false
 local function playMusic()
     if not muted and not music.IsPlaying then music:Play() end
@@ -239,7 +244,12 @@ function openMenu()
     end
     audioButton=button(panel,"Audio",soundText(),52,153,246,46,function()
         muted=not muted
-        if muted then music:Stop() else playMusic() end
+        if muted then
+            music:Stop()
+            for _,sound in pairs(exitSounds) do sound:Stop() end
+        else
+            playMusic()
+        end
         audioButton.Text=soundText()
     end,false)
     button(panel,"Home",tr("กลับหน้าแรก","Home"),52,224,246,46,home,false)
@@ -320,7 +330,7 @@ local rects={
     Splash={777,78,238,109}, Rocket={8,310,240,146}, Ember={308,268,154,228},
 }
 task.spawn(function()
-    pcall(function() game:GetService("ContentProvider"):PreloadAsync({exitSheet}) end)
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync({exitSheet,exitSounds.Roll,exitSounds.Fire,exitSounds.Rocket}) end)
 end)
 local function fx(parent,name,x,y,w,h,angle,z)
     local r=rects[name]
@@ -364,8 +374,17 @@ local function scatterEmber(owner,x,y,size,n,dx,dy)
     Debris:AddItem(fire,.55)
 end
 
-local function animateExit(record,dir,destination)
+local function animateExit(record,dir,destination,quackPitch)
     local style=nextExit()
+    if not muted then
+        local sound=exitSounds[style]
+        if sound then
+            sound:Stop()
+            sound:Play()
+        else
+            quack(quackPitch)
+        end
+    end
     local run,body=record.outer,record.body
     local owner=run.Parent
     local size=run.Size.X.Offset
@@ -501,10 +520,9 @@ local function tapped(id)
     else
         message.Text=state.left==0 and tr("แตะเป็ดหัวหม้อเป็นตัวสุดท้าย!","Tap Pot Duck to finish!") or tr("แตะเป็ดที่ทางข้างหน้าว่าง","Tap a duck with a clear path")
     end
-    quack(won and .85 or 1+(id%3)*.045)
     task.delay(won and .22 or 0,function()
         if not run.Parent then return end
-        local travelTime=animateExit(record,d,dst)
+        local travelTime=animateExit(record,d,dst,won and .85 or 1+(id%3)*.045)
         if won then task.delay(travelTime+.10,function() if board==owner then finish(true) end end) end
     end)
 end
