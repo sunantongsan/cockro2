@@ -4,9 +4,53 @@
   const canvas = $('board'), ctx = canvas.getContext('2d');
   const KEY = 'potduck.v1';
   const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+  const spriteSize = 256;
 
   const duckSprites = new Image();
   duckSprites.src = 'ducks.webp';
+  // Sleepy ducks use a dimmed copy of the duckling row, made once. A canvas filter on every
+  // frame was the main cause of lag on later levels, where sleepy ducks first appear.
+  let sleepySprites = null;
+  function bakeSleepy() {
+    const c = document.createElement('canvas');
+    c.width = spriteSize * 3; c.height = spriteSize;
+    const g = c.getContext('2d');
+    if ('filter' in g) g.filter = 'brightness(.78) saturate(.55)';
+    g.drawImage(duckSprites, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+    if (!('filter' in g)) {
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = 'rgba(60,66,82,.3)'; g.fillRect(0, 0, c.width, c.height);
+    }
+    c.id = 'sleepy'; sleepySprites = c;
+  }
+  if (duckSprites.complete && duckSprites.naturalWidth) bakeSleepy();
+  else duckSprites.addEventListener('load', bakeSleepy, { once: true });
+  // Ducks are drawn from copies already shrunk to board size, one row of three poses each.
+  // Shrinking the 256px atlas for every duck on every frame was slow on big boards.
+  const shrunk = new Map();
+  function spriteRow(img, row, onScreen) {
+    const px = Math.max(8, Math.ceil(onScreen * boardDpr()));
+    const key = (img.src || img.id) + '|' + row + '|' + px;
+    let c = shrunk.get(key);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = px * 3; c.height = px;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      // Halve in steps so the small copy stays clean.
+      let src = img, sx = 0, sy = row * spriteSize, sw = spriteSize * 3, sh = spriteSize;
+      while (sh / 2 >= px * 1.5) {
+        const half = document.createElement('canvas');
+        half.width = Math.ceil(sw / 2); half.height = Math.ceil(sh / 2);
+        half.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, half.width, half.height);
+        src = half; sx = sy = 0; sw = half.width; sh = half.height;
+      }
+      g.drawImage(src, sx, sy, sw, sh, 0, 0, px * 3, px);
+      if (shrunk.size > 40) shrunk.clear();
+      shrunk.set(key, c);
+    }
+    return c;
+  }
+  // Phones report 3x or more; above 2x the board costs far more to draw and looks the same.
+  const boardDpr = () => Math.min(window.devicePixelRatio || 1, 2);
   // Pot shop skins: one row per skin in pots.webp, same three poses as ducks.webp.
   const POTS = [
     ['silver', 'หม้อเงิน', 0], ['copper', 'หม้อทองแดง', 10], ['clay', 'หม้อดินเผา', 20],
@@ -14,7 +58,6 @@
   ];
   const potSprites = new Image();
   potSprites.src = 'pots.webp';
-  const spriteSize = 256;
   // The five rows of outfits-board.webp follow this order.
   const OUTFITS = [
     { id: 'sailor', name: 'กะลาสีเรือน้อย', price: 6 },
@@ -290,17 +333,27 @@
     }
     ctx.restore();
   }
+  // Spray is batched into a few paths: hundreds of separate fills per frame made busy moments stutter.
   function drawDrops() {
+    if (!drops.length) return;
     ctx.save();
+    const shadows = new Path2D(), bodies = new Path2D(), shines = new Path2D(), shells = [];
     for (const d of drops) {
+      if (d.shell) { shells.push(d); continue; }
+      const x = ox + d.x * cell, y = oy + d.y * cell, r = Math.max(1.2, d.r * cell), top = y - d.z * cell;
+      shadows.moveTo(x + r * .9, y + 1); shadows.ellipse(x, y + 1, r * .9, r * .5, 0, 0, Math.PI * 2);
+      bodies.moveTo(x + r, top); bodies.ellipse(x, top, r, r * 1.12, 0, 0, Math.PI * 2);
+      shines.moveTo(x - r * .3 + r * .32, top - r * .35); shines.ellipse(x - r * .3, top - r * .35, r * .32, r * .26, 0, 0, Math.PI * 2);
+    }
+    ctx.globalAlpha = .28; ctx.fillStyle = '#0b4b55'; ctx.fill(shadows);
+    ctx.globalAlpha = .95; ctx.fillStyle = '#dffbff'; ctx.fill(bodies);
+    ctx.strokeStyle = 'rgba(90,190,210,.8)'; ctx.lineWidth = Math.max(.8, cell * .012); ctx.stroke(bodies);
+    ctx.fillStyle = '#fff'; ctx.fill(shines);
+    for (const d of shells) {
       const x = ox + d.x * cell, y = oy + d.y * cell, r = Math.max(1.2, d.r * cell);
-      ctx.globalAlpha = Math.min(1, 1.6 - d.age) * .28;
-      ellipse(x, y + 1, r * .9, r * .5, '#0b4b55');
       ctx.globalAlpha = Math.min(1, 1.6 - d.age) * .95;
-      if (d.shell) { ctx.fillStyle = '#fff4dc'; ctx.strokeStyle = '#b99a62'; ctx.lineWidth = Math.max(.8, r * .3);
-        ctx.beginPath(); ctx.moveTo(x - r, y - d.z * cell); ctx.lineTo(x + r * .2, y - d.z * cell - r * 1.2); ctx.lineTo(x + r, y - d.z * cell + r * .4); ctx.closePath(); ctx.fill(); ctx.stroke(); continue; }
-      ellipse(x, y - d.z * cell, r, r * 1.12, '#dffbff', 'rgba(90,190,210,.8)', Math.max(.8, r * .28));
-      ellipse(x - r * .3, y - d.z * cell - r * .35, r * .32, r * .26, '#fff');
+      ctx.fillStyle = '#fff4dc'; ctx.strokeStyle = '#b99a62'; ctx.lineWidth = Math.max(.8, r * .3);
+      ctx.beginPath(); ctx.moveTo(x - r, y - d.z * cell); ctx.lineTo(x + r * .2, y - d.z * cell - r * 1.2); ctx.lineTo(x + r, y - d.z * cell + r * .4); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
@@ -565,7 +618,7 @@
       const [dx,dy] = R.DIRS[lock.dir];
       effects.push({kind:'ripple', x:dx ? (dx<0 ? -.5 : board.cols-.5) : lock.lane,
         y:dy ? (dy<0 ? -.5 : board.rows-.5) : lock.lane, t:0});
-      paintPen(window.devicePixelRatio || 1);
+      paintPen(boardDpr());
       if (board.locks.every(gate => !board.grid[gate.y][gate.x])) $('tip').style.opacity = 0;
     }
     leaving.push({ duck, x, y, d: 0, age: 0 });
@@ -807,12 +860,13 @@
   // ---------- layout & input ----------
   function layout() {
     const main = canvas.parentElement.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = boardDpr();
     cell = Math.floor(Math.min(main.width / (board.cols + 0.8), main.height / (board.rows + 0.8), 92));
     W = main.width; H = Math.min(main.height, cell * (board.rows + 0.8));
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    shrunk.clear();
     ox = (W - cell * board.cols) / 2; oy = (H - cell * board.rows) / 2;
     paintPen(dpr);
   }
@@ -928,16 +982,12 @@
       ctx.rotate(-Math.PI / 2);
       const size = s * 0.86;
       const skin = Math.max(0, POTS.findIndex(([id]) => id === save.pot));
-      if (duck.sleepy) ctx.filter = 'brightness(.78) saturate(.55)';
-      if (m && boardOutfitRow >= 0 && outfitSprites.naturalWidth && outfitSprites.complete) {
-        ctx.drawImage(outfitSprites, pose * spriteSize, boardOutfitRow * spriteSize, spriteSize, spriteSize,
-          -size / 2, -size / 2, size, size);
-      } else if (m && potSprites.complete && potSprites.naturalWidth) {
-        ctx.drawImage(potSprites, pose * spriteSize, skin * spriteSize, spriteSize, spriteSize, -size / 2, -size / 2, size, size);
-      } else {
-        ctx.drawImage(duckSprites, pose * spriteSize, m ? spriteSize : 0, spriteSize, spriteSize,
-          -size / 2, -size / 2, size, size);
-      }
+      let img = duckSprites, row = m ? 1 : 0;
+      if (duck.sleepy && !m && sleepySprites) { img = sleepySprites; row = 0; }
+      else if (m && boardOutfitRow >= 0 && outfitSprites.naturalWidth && outfitSprites.complete) { img = outfitSprites; row = boardOutfitRow; }
+      else if (m && potSprites.complete && potSprites.naturalWidth) { img = potSprites; row = skin; }
+      const sheet = spriteRow(img, row, size * k), px = sheet.height;
+      ctx.drawImage(sheet, pose * px, 0, px, px, -size / 2, -size / 2, size, size);
       ctx.restore();
       return;
     }
