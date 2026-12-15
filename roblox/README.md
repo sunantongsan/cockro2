@@ -4,14 +4,12 @@ A portrait puzzle with the first three ponds from the Android game. Open Pot-Duc
 
 To save a private test, choose **File → Publish to Roblox** and create a new experience under your own account. Choose a new experience rather than selecting an existing place. Keep the audience private for the first test. Studio supports Windows and macOS.
 
-The place includes the original artwork at two resolutions. Images are decoded once per client. Published places that cannot create editable images use native GUI strips derived from the same artwork. If a published production version uses Creator Hub image assets, set a String attribute named `ImageAsset` on each matching folder in `ReplicatedStorage/PotDuck/Art` to its approved rbxassetid URL. Full image assets and individual cropped sprites can be exported with the build command below. Original background music is omitted. Game feedback uses Roblox's bundled chime.
+The Roblox client draws the original Android artwork with ImageLabel sprites cropped from the creator-owned image atlas 102504151284822. Its place configuration requests portrait on mobile, and the board and controls sit side by side on wide viewports. The play controls respect the safe area while the scenery covers the display.
 
 Best stars are checked by replaying the player's moves on the server and saved via DataStore in published experiences. Studio Play tests use session-only progress.
 
-Build with Python 3, Pillow, zstandard, and Node.js:
+Build with Python 3 and Node.js:
 
 ```sh
 python roblox/build.py Pot-Duck-Roblox.rbxlx
 ```
-
-To also export full PNGs for the Asset Manager, add `--art-dir png`. No network connection, account credentials, or changes to the Android game are needed for a build.

@@ -55,27 +55,66 @@ local function picture(parent,name,x,y,w,h,z)
     return holder
 end
 
-local gui=item("ScreenGui",playerGui,{Name="PotDuckPond",ResetOnSpawn=false,DisplayOrder=10,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
 playerGui.ScreenOrientation=Enum.ScreenOrientation.Portrait
-local outer=frame(gui,"Water",0,0,1,1,"FFFFFF")
+local backGui=item("ScreenGui",playerGui,{Name="PondScenery",ResetOnSpawn=false,DisplayOrder=9,ScreenInsets=Enum.ScreenInsets.None})
+local water=frame(backGui,"Water",0,0,1,1,"418F8B")
+water.Size=scale(1,1)
+local scenery
+local gui=item("ScreenGui",playerGui,{Name="PotDuckPond",ResetOnSpawn=false,DisplayOrder=10,
+    ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+local outer=frame(gui,"PlayArea",0,0,1,1,nil)
 outer.Size=scale(1,1)
-outer.ClipsDescendants=true
-gradient(outer,"194E46","073D43")
-local stage=frame(outer,"Pond",0,0,400,720,"408C86")
+local stage=frame(outer,"Pond",0,0,400,720,nil)
 stage.AnchorPoint=Vector2.new(.5,.5)
 stage.Position=scale(.5,.5)
-stage.ClipsDescendants=true
 local fit=item("UIScale",stage)
+local scene
+local original={}
+local positions={Menu={14,12},Level={0,62},Remaining={90,119},Hearts={1,176},Stars={125,176},
+    Hint={13,225,226,74},Restart={94,357},Nest={526,220}}
 local function resize()
     local size=outer.AbsoluteSize
-    fit.Scale=math.max(.05,math.min(size.X/400,size.Y/720))
+    local wide=size.X>size.Y and scene and scene.Name~="Welcome"
+    local width,height=wide and 760 or 400,wide and 440 or 720
+    fit.Scale=math.max(.01,math.min(size.X/width,size.Y/height))
+    stage.Size=pos(width,height)
+    if not scene then return end
+    scene.Size=pos(width,height)
+    for name,rect in pairs(positions) do
+        local obj=scene:FindFirstChild(name)
+        if obj then
+            local saved=original[obj]
+            if not saved then
+                saved={obj.Position,obj.Size}
+                original[obj]=saved
+            end
+            if wide then
+                if name=="Nest" then
+                    obj.Position=pos(rect[1]-obj.Size.X.Offset/2,rect[2]-obj.Size.Y.Offset/2)
+                else
+                    obj.Position=pos(rect[1],rect[2])
+                    if rect[3] then obj.Size=pos(rect[3],rect[4]) end
+                end
+            else
+                obj.Position,obj.Size=saved[1],saved[2]
+            end
+        end
+    end
+    local dialog=scene:FindFirstChild("Dialog")
+    if dialog then
+        local dialogScale=dialog:FindFirstChildOfClass("UIScale")
+        dialogScale.Scale=math.min(width/400,height/720)
+    end
 end
 outer:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-resize()
-local scene
 local function screen(name)
     if scene then scene:Destroy() end
+    if scenery then scenery:Destroy() end
+    scenery=Art.draw(water,name=="Welcome" and "Welcome" or "Lotus")
+    scenery.ScaleType=Enum.ScaleType.Crop
+    original={}
     scene=frame(stage,name,0,0,400,720,nil)
+    resize()
     return scene
 end
 local function ping(pitch,volume)
@@ -131,6 +170,10 @@ end
 local function overlay()
     if modal then modal:Destroy() end
     modal=frame(scene,"Dialog",0,0,400,720,"102C35",15)
+    modal.AnchorPoint=Vector2.new(.5,.5)
+    modal.Position=scale(.5,.5)
+    item("UIScale",modal)
+    resize()
     modal.Active=true
     modal.BackgroundTransparency=.13
     return modal
@@ -147,7 +190,6 @@ function home()
     board=nil
     modal=nil
     local s=screen("Welcome")
-    picture(s,"Welcome",0,0,400,720)
     local title=label(s,"Title","Pot Duck",10,26,380,81,64,"FFDC82",3,Enum.Font.SourceSansBold)
     outline(title,"634123",.03)
     local subtitle=label(s,"Subtitle",tr("เป็ดหัวหม้อ","The Pot-Headed Duck"),10,108,380,45,30,"FFF6D1",3)
@@ -240,7 +282,7 @@ local function tapped(id)
     if won then
         locked=true
         message.Text=tr("เป็ดหัวหม้อออกตัว!","Go, Pot Duck!")
-        local finger=label(owner,"Flick","☞",record.x-47,record.y-58,56,57,44,"FFCF86",10)
+        local finger=label(owner,"Flick",tr("ดีด!","Flick!"),record.x-47,record.y-58,60,40,22,"FFCF86",10)
         outline(finger,"8A522A",.12)
         tween(finger,.20,{Position=pos(record.x-22,record.y-30),Rotation=-18},Enum.EasingStyle.Back)
         Debris:AddItem(finger,.23)
@@ -266,9 +308,13 @@ local function fences(level,cell,w,h)
             local x=side and (d[1]<0 and 0 or w) or (lane-.5)*cell
             local y=side and (lane-.5)*cell or (d[2]<0 and 0 or h)
             if open then
-                local mark=label(board,"Exit","⌃",x-13+d[1]*10,y-13+d[2]*10,26,26,22,"E6FFE2",4)
+                local mark=frame(board,"Exit",x-13+d[1]*10,y-13+d[2]*10,26,26,nil,4)
+                for _,side in ipairs({-1,1}) do
+                    local arm=frame(mark,"Arrow",side<0 and 3 or 11,10,13,4,"E6FFE2")
+                    arm.Rotation=side*42
+                    round(arm,2)
+                end
                 mark.Rotation=dir=="up" and 0 or dir=="down" and 180 or dir=="left" and -90 or 90
-                outline(mark,"1B6865",.10)
             else
                 local ww,hh=side and 7 or cell*.88,side and cell*.88 or 7
                 local rail=frame(board,"Bamboo",x-ww/2,y-hh/2,ww,hh,"FFC77D",4)
@@ -285,8 +331,7 @@ function start(i)
     local s=screen("Pond"..i)
     state=Rules.begin(level); history={}; visuals={}
     locked=true; modal=nil
-    picture(s,"Lotus",0,0,400,720)
-    button(s,"Menu","☰",16,19,47,43,openMenu,false)
+    button(s,"Menu",tr("เมนู","Menu"),10,19,64,43,openMenu,false)
     local title=label(s,"Level",tr("ด่าน ","Level ")..i,75,14,250,54,36)
     outline(title,"E9FFE9",.22)
     local counter=frame(s,"Remaining",307,20,78,42,"FFEFCA",3)
@@ -298,7 +343,7 @@ function start(i)
     outline(hearts,"FEF3CF",.13);outline(stars,"95632A",.18)
     message=label(s,"Hint",tr("แตะเป็ดที่ทางข้างหน้าว่าง","Tap a duck with a clear path"),22,114,356,55,19,"0A5351")
     outline(message,"E2FFF3",.20)
-    local cell=math.min(79,math.floor(390/(level.cols+.8)),math.floor(420/(level.rows+.8)))
+    local cell=math.min(89,math.floor(390/(level.cols+.4)),math.floor(420/(level.rows+.8)))
     local w,h=cell*level.cols,cell*level.rows
     board=frame(s,"Nest",(400-w)/2,369-h/2,w,h,nil,4)
     local owner=board
@@ -308,8 +353,8 @@ function start(i)
         round(tile,9);stroke(tile,"C4F8DE",1.4,.35)
     end end
     fences(level,cell,w,h)
-    local restart=button(s,"Restart","↶",168,634,64,48,function() if not locked and not modal then start(i) end end,false)
-    restart.TextSize=34
+    local restart=button(s,"Restart",tr("เริ่มใหม่","Restart"),147,634,106,48,function() if not locked and not modal then start(i) end end,false)
+    restart.TextSize=19
     for id,duck in ipairs(level.ducks) do
         local x,y=(duck.x-.5)*cell,(duck.y-.5)*cell
         local outerDuck=frame(board,"Duck"..id,x,y-88,cell,cell,nil,5)
@@ -326,6 +371,7 @@ function start(i)
             if outerDuck.Parent then tween(outerDuck,.40,{Position=pos(x,y)},Enum.EasingStyle.Back) end
         end)
     end
+    resize()
     status()
     task.delay(.42+#level.ducks*.027,function()
         if board==owner then locked=false;clock=os.clock() end
