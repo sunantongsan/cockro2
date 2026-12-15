@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+ <defs>
+  <linearGradient id="jet"><stop stop-color="#3972ff" stop-opacity=".08"/><stop offset=".38" stop-color="#406cff" stop-opacity=".8"/><stop offset=".77" stop-color="#00c6ff"/><stop offset="1" stop-color="#ceffff"/></linearGradient>
+  <linearGradient id="ice"><stop stop-color="#599fff" stop-opacity=".2"/><stop offset=".62" stop-color="#33edff"/><stop offset="1" stop-color="white"/></linearGradient>
+  <linearGradient id="heat"><stop stop-color="#df3042"/><stop offset=".4" stop-color="#ff5522"/><stop offset=".72" stop-color="#ff9727"/><stop offset="1" stop-color="#fff892"/></linearGradient>
+  <linearGradient id="ember" x2=".25" y2="1"><stop stop-color="#fc5423"/><stop offset=".62" stop-color="#ffaa22"/><stop offset="1" stop-color="#ffe55a"/></linearGradient>
+  <linearGradient id="metal" x1=".1" y1="0" x2=".4" y2="1"><stop stop-color="#e8feff"/><stop offset=".32" stop-color="white"/><stop offset=".57" stop-color="#93dbe7"/><stop offset="1" stop-color="#40658a"/></linearGradient>
+  <linearGradient id="fin" x2=".5" y2="1"><stop stop-color="#83faff"/><stop offset=".55" stop-color="#35b6ea"/><stop offset="1" stop-color="#2871b4"/></linearGradient>
+  <linearGradient id="foam" x1="1" x2="0"><stop stop-color="#f7ffff"/><stop offset=".48" stop-color="#aafff4"/><stop offset="1" stop-color="#46dcd8" stop-opacity=".14"/></linearGradient>
+ </defs>
+ <!-- Exhaust points left, toward the back of the rocket. -->
+ <g>
+  <path fill="url(#jet)" opacity=".65" d="M245 81 Q213 81 172 96L194 78Q135 104 71 102L112 116 9 124 88 142 34 159 138 147 107 170 195 150 176 172Q209 163 245 162Z"/>
+  <path fill="url(#jet)" d="M245 95 Q207 91 158 107L171 95 104 117 43 120 98 132 20 142 135 141 112 155 205 143 190 158 245 150Z"/>
+  <path fill="url(#ice)" d="M244 105 Q216 106 162 119L181 106 106 125 67 130 140 134 126 145 192 134 178 144 245 139Z"/>
+  <path fill="#f4ffff" d="M245 114Q215 115 174 125L185 119 151 130 212 129 195 136 245 132Z"/>
+  <path d="M201 85 160 91 M115 156 63 163 M87 110 42 109" stroke="#7af4ff" opacity=".8" stroke-width="3" stroke-linecap="round"/>
+ </g>
+ <!-- Scarlet silhouette, amber tongues and white-hot root. -->
+ <g transform="translate(256)">
+  <path fill="url(#heat)" stroke="#c84232" stroke-width="3" stroke-linejoin="round" d="M244 90Q227 80 207 82 170 88 148 67 151 91 169 101 121 106 86 82 96 112 119 119 62 123 34 99 39 123 67 140 33 140 13 132 42 168 96 159 77 174 57 177 100 190 143 162 135 179 112 188 159 190 184 165 203 174 242 151Z"/>
+  <path fill="#ffca32" d="M245 103Q221 93 186 108 153 117 121 105 135 121 157 125 111 146 79 132 101 157 144 146 164 143 179 133 174 149 153 161 181 160 201 145 222 150 245 140Z"/>
+  <path fill="#fff5a8" d="M245 112Q225 105 201 116 182 125 166 122 177 134 195 129 184 139 175 142 202 142 219 131 235 136 245 127Z"/>
+  <path fill="#ff8a27" d="M40 88Q27 86 18 75 21 94 40 96ZM76 170Q48 171 37 184 58 182 76 170Z"/>
+ </g>
+ <!-- Twin water ridges with a hollow center. -->
+ <g transform="translate(512)">
+  <path fill="#1b8fa9" opacity=".54" d="M13 32Q121 52 225 112 244 122 244 130 242 144 215 156 109 209 12 221 117 183 193 140 207 129 191 117 108 69 13 32Z"/>
+  <path fill="url(#foam)" d="M12 27Q127 59 214 106 238 118 241 124 226 119 210 114 118 68 12 27ZM241 133Q232 149 207 158 98 205 12 215 112 183 200 145 215 132 241 133Z"/>
+  <path fill="#e5fff9" opacity=".85" d="M86 70Q137 82 169 103 139 89 86 70ZM97 178Q146 155 175 152 141 165 97 178Z"/>
+  <g fill="#e0fffa"><ellipse cx="92" cy="59" rx="9" ry="3" transform="rotate(16 92 59)"/><ellipse cx="149" cy="74" rx="4" ry="2"/><ellipse cx="70" cy="198" rx="7" ry="3"/><circle cx="169" cy="174" r="3"/></g>
+ </g>
+ <!-- Contact ring and asymmetric spray droplets. -->
+ <g transform="translate(768)">
+  <path d="M16 150Q22 170 90 177 M116 179Q185 183 227 160 M236 154Q246 141 227 135 M61 127Q32 128 20 140" fill="none" stroke="#248da1" stroke-width="9" opacity=".55" stroke-linecap="round"/>
+  <path d="M15 144Q25 163 91 172 M116 175Q190 174 226 154 M236 148Q245 139 226 130 M61 121Q32 123 20 135" fill="none" stroke="#ecfffc" stroke-width="7" stroke-linecap="round"/>
+  <path d="M62 148Q94 164 151 156 M186 151 201 146" fill="none" stroke="#8ff8ef" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#d5fffb" stroke="#67cad0" stroke-width="2"><path d="M46 125Q17 114 22 101 33 94 46 125Z"/><path d="M180 116Q194 86 205 93 218 104 180 116Z"/><circle cx="219" cy="86" r="4"/><ellipse cx="56" cy="107" rx="4" ry="6"/></g>
+ </g>
+ <!-- Compact rocket silhouette, duck rides at the center. -->
+ <g transform="translate(0 256)" stroke="#345a77" stroke-width="4" stroke-linejoin="round">
+  <path fill="url(#fin)" d="M65 121Q77 92 66 61 117 71 137 102L130 127ZM65 136Q74 167 57 194 107 189 141 154L131 130Z"/>
+  <path fill="url(#metal)" d="M31 109Q111 92 185 104 221 110 242 128 214 149 180 155 102 162 31 148Z"/>
+  <path fill="url(#fin)" d="M188 105Q219 109 242 128 217 146 188 154 201 130 188 105Z"/>
+  <path fill="#558097" d="M19 108 43 107 47 151 19 150Q10 132 19 108Z"/><path fill="none" stroke="#c9ffff" d="M24 115 23 141M202 114 221 121"/>
+  <path fill="#faffff" stroke="none" opacity=".84" d="M51 113Q102 103 169 108 125 111 51 118Z"/>
+ </g>
+ <!-- Single ember with a pear-shaped tip and hot center. -->
+ <g transform="translate(256 256)">
+  <path fill="url(#ember)" stroke="#de5227" stroke-width="5" d="M140 19Q160 61 137 96 159 94 171 73 197 115 174 145 192 141 196 125 218 194 163 220 115 244 80 213 51 190 63 151 69 166 80 170 63 122 103 92 97 124 112 130 140 98 130 68 120 44 140 19Z"/>
+  <path fill="#ffe65c" d="M142 110Q155 137 140 160 156 158 165 147 185 187 159 208 119 232 93 200 81 180 93 162 97 177 108 178 129 155 125 143Z"/>
+  <path fill="#fff9c6" d="M143 169Q165 194 142 209 125 219 108 205 127 206 128 189Z"/>
+ </g>
+</svg>

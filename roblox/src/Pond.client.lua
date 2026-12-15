@@ -314,60 +314,131 @@ local function nudge(holder,d)
     tween(holder,.09,{Position=original+pos(d[1]*8,d[2]*8)})
     task.delay(.10,function() if holder.Parent then tween(holder,.15,{Position=original}) end end)
 end
--- The draw happens only after a legal exit, including the final mascot.
-local function animateExit(record,dir,destination,won)
-    local roll=math.random(1,5)
-    local run=record.outer
+local exitSheet="rbxassetid://89828059796965"
+local rects={
+    Jet={4,70,248,112}, Fire={264,61,240,135}, Wake={520,18,238,208},
+    Splash={777,78,238,109}, Rocket={8,310,240,146}, Ember={308,268,154,228},
+}
+task.spawn(function()
+    pcall(function() game:GetService("ContentProvider"):PreloadAsync({exitSheet}) end)
+end)
+local function fx(parent,name,x,y,w,h,angle,z)
+    local r=rects[name]
+    return item("ImageLabel",parent,{Name=name,AnchorPoint=Vector2.new(.5,.5),
+        Position=pos(x,y),Size=pos(w,h),Rotation=angle,ZIndex=z,BackgroundTransparency=1,
+        Image=exitSheet,ImageRectOffset=Vector2.new(r[1],r[2]),ImageRectSize=Vector2.new(r[3],r[4])})
+end
+
+-- One of each per four exits, with no immediate repeat at the boundary.
+local exits={}
+local previousExit
+local function nextExit()
+    if #exits==0 then
+        exits={"Swim","Roll","Fire","Rocket"}
+        for i=#exits,2,-1 do
+            local j=math.random(i)
+            exits[i],exits[j]=exits[j],exits[i]
+        end
+        if exits[4]==previousExit then exits[1],exits[4]=exits[4],exits[1] end
+    end
+    previousExit=table.remove(exits)
+    return previousExit
+end
+
+local function waterContact(owner,x,y,size,angle,strong)
+    local spray=fx(owner,"Splash",x,y,size*.49,size*.29,0,4)
+    tween(spray,.46,{Size=pos(size*(strong and 1.42 or 1.10),size*.63),ImageTransparency=1})
+    Debris:AddItem(spray,.48)
+    local wave=fx(owner,"Wake",x,y,size*.62,size*.36,angle,3)
+    tween(wave,.58,{Size=pos(size*1.40,size*(strong and .99 or .78)),ImageTransparency=1})
+    Debris:AddItem(wave,.60)
+end
+
+local function scatterEmber(owner,x,y,size,n,dx,dy)
+    local side=n%2==0 and 1 or -1
+    local spread=side*size*(.15+(n%3)*.10)
+    local s=size*(.32+.08*(n%3))
+    local fire=fx(owner,"Ember",x,y,s*.72,s,side*24,6)
+    tween(fire,.52,{Position=pos(x+dy*spread-dx*size*.2,y-dx*spread-dy*size*.2-size*.18),
+        Size=pos(s*.26,s*.43),Rotation=side*56,ImageTransparency=1})
+    Debris:AddItem(fire,.55)
+end
+
+local function animateExit(record,dir,destination)
+    local style=nextExit()
+    local run,body=record.outer,record.body
+    local owner=run.Parent
     local size=run.Size.X.Offset
     local dx,dy=dir[1],dir[2]
-    local duration=won and .58 or .54
-    if roll==3 or roll==4 then
-        local rocket=roll==4
-        duration=rocket and .40 or duration
-        -- Both layers ride behind the duck, so the exhaust stays attached
-        -- even on a slow frame or when the viewport changes scale.
-        local function exhaust(name,length,width,offset,fill,alpha)
-            local tail=frame(run,name,size*(.5-dx*offset),size*(.5-dy*offset),
-                size*length,size*width,fill,1)
-            tail.AnchorPoint=Vector2.new(.5,.5)
-            tail.Rotation=dy~=0 and 90 or 0
-            tail.BackgroundTransparency=alpha
-            round(tail,size)
+    local angle=dx==1 and 0 or dx==-1 and 180 or dy==1 and 90 or -90
+    local cx=size*.5
+    local duration=.54
+    if style=="Rocket" or style=="Fire" then
+        local jet=style=="Rocket"
+        duration=jet and .78 or .96
+        local tailLength=jet and math.max(113,size*3.15) or math.max(51,size*1.37)
+        local socket=jet and size*.66 or size*.30
+        local offset=socket+tailLength*.49
+        local tail=fx(run,jet and "Jet" or "Fire",cx-dx*offset,cx-dy*offset,tailLength,
+            size*(jet and .65 or .54),angle,1)
+        if jet then
+            fx(run,"Rocket",cx,cx,size*1.77,size*.96,angle,2)
         end
-        if rocket then
-            exhaust("BlueExhaust",.97,.19,.75,"29ACFF",.20)
-            exhaust("JetCore",.70,.07,.64,"D7FCFF",0)
-        else
-            exhaust("Flame",.60,.30,.60,"FF702E",.08)
-            exhaust("FlameCore",.36,.16,.50,"FFE483",0)
+        tween(tail,.18,{Size=pos(tailLength*1.12,size*(jet and .91 or .71))},
+            Enum.EasingStyle.Sine,Enum.EasingDirection.Out)
+    elseif style=="Roll" then
+        duration=1.00
+        -- The duck rolls around its own center while its shadow follows the water.
+        local shadow=bubble(run,cx,size*.77,size*.67,"246B70",1)
+        shadow.Name="RollShadow"
+        shadow.Size=pos(size*.68,size*.18)
+        shadow.BackgroundTransparency=.62
+        local w,h=body.Size.X.Offset,body.Size.Y.Offset
+        local angleAtStart=body.Rotation
+        if dx~=0 then
+            tween(body,duration,{Rotation=angleAtStart+dx*720},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
         end
-        local owner=run.Parent
-        for n=1,7 do
-            task.delay(n*duration/10,function()
-                if not run.Parent or not owner.Parent then return end
-                local side=((n%3)-1)*size*.085
-                local x=run.Position.X.Offset-dx*size*.48+dy*side
-                local y=run.Position.Y.Offset-dy*size*.48-dx*side
-                local radius=size*(rocket and .11 or (.18+n%2*.07))
-                local tint=rocket and "8DEBFF" or (n%2==0 and "FF7333" or "FFD356")
-                local spark=bubble(owner,x,y,radius,tint,6)
-                tween(spark,.21,{Position=pos(x-dx*size*.16,y-dy*size*.16-(rocket and 0 or size*.15)),
-                    Size=pos(2,2),BackgroundTransparency=1})
-                Debris:AddItem(spark,.23)
+        local sprite=body:FindFirstChild(body.Name)
+        local origin=sprite and sprite.ImageRectOffset
+        local extent=sprite and sprite.ImageRectSize
+        for n=0,3 do
+            task.delay(n*.22,function()
+                if not body.Parent then return end
+                tween(body,.10,{Position=pos(cx,cx-size*.16),
+                    Size=pos(w*.94,h*(dy~=0 and .22 or 1.04))})
+            end)
+            task.delay(n*.22+.10,function()
+                if not body.Parent then return end
+                if dy~=0 and sprite then
+                    -- Turn the duck end over end as it moves toward or away from the player.
+                    local inverted=n%2==0
+                    sprite.ImageRectOffset=inverted and Vector2.new(origin.X,origin.Y+extent.Y) or origin
+                    sprite.ImageRectSize=inverted and Vector2.new(extent.X,-extent.Y) or extent
+                end
+                tween(body,.10,{Position=pos(cx,cx+size*.035),Size=pos(w*1.08,h*.88)})
             end)
         end
-    elseif roll==5 then
-        -- Rotate the picture holder after takeoff. Touch targets and the exit lane stay put.
-        tween(run,duration,{Rotation=720},Enum.EasingStyle.Linear)
-        local ring=bubble(run,size*.5,size*.5,size*.88,nil,2)
-        ring.Name="SpinRing"
-        ring.Size=pos(size*.90,size*.57)
-        ring.Rotation=-23
-        local rim=stroke(ring,"E5FFF2",2,.23)
-        tween(rim,duration,{Transparency=1})
     end
+
     tween(run,duration,{Position=destination},Enum.EasingStyle.Quad,Enum.EasingDirection.In)
-    Debris:AddItem(run,duration+.06)
+    if style=="Roll" or style=="Fire" then
+        -- Invert Quad-In to leave prints at even distances, also on low-FPS phones.
+        local endX,endY=destination.X.Offset,destination.Y.Offset
+        local deltaX,deltaY=endX-record.x,endY-record.y
+        local distance=math.abs(deltaX)+math.abs(deltaY)
+        for n=0,8 do
+            local fraction=math.min(.96,n*size*.61/distance)
+            local x=record.x+deltaX*fraction
+            local y=record.y+deltaY*fraction+size*.17
+            task.delay(math.sqrt(fraction)*duration,function()
+                if not owner.Parent or not run.Parent then return end
+                if n%2==0 then waterContact(owner,x,y,size,angle,style=="Roll") end
+                if style=="Fire" then scatterEmber(owner,x,y,size,n,dx,dy) end
+            end)
+        end
+    end
+    Debris:AddItem(run,duration+.05)
+    return duration
 end
 local function tapped(id)
     if locked or modal or not state.live[id] then return end
@@ -433,8 +504,8 @@ local function tapped(id)
     quack(won and .85 or 1+(id%3)*.045)
     task.delay(won and .22 or 0,function()
         if not run.Parent then return end
-        animateExit(record,d,dst,won)
-        if won then task.delay(.69,function() if board==owner then finish(true) end end) end
+        local travelTime=animateExit(record,d,dst)
+        if won then task.delay(travelTime+.10,function() if board==owner then finish(true) end end) end
     end)
 end
 
