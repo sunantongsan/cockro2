@@ -6,7 +6,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "play"
 # The installed Android shell requires these four entry files in every patch.
-paths = ["index.html", "game.css", "game.js", "defense.js", "ducks.webp", "pot-duck-wai.webp",
+paths = ["index.html", "game.css", "game.js", "victory-dance.js", "dance-costumes.webp", "defense.js", "ducks.webp", "pot-duck-wai.webp",
          "pond-lotus.webp", "pond-maple.webp", "pond-lantern.webp", "base-complete.ogg", "welcome-pond.webp", "pond-music.ogg",
          "water-run.ogg", "duck-drop.ogg", "land.ogg", "quack1.ogg",
          "pots.webp"] + [f"wai-{skin}.webp" for skin in ("copper", "clay", "gold", "jade", "sakura", "royal")]

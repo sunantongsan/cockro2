@@ -1019,12 +1019,13 @@
 
   // ---------- dialog ----------
   let onMain = null;
+  const victoryDance = createVictoryDance($('wai'), $('waiPortrait'), $('waiDance'));
   function dialog(title, starCount, body, mainText, action, bowing) {
     $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
     $('shop').hidden = true; $('shopBtn').hidden = true; $('starVideo').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);
     $('wardrobe').hidden = !bowing;
-    if (bowing) openWardrobe();
+    if (bowing) openWardrobe(); else victoryDance.stop();
     $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
@@ -1033,7 +1034,7 @@
     $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
     $('overlay').hidden = false; syncMusic();
   }
-  $('dlgMain').onclick = () => { stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); syncMusic(); };
+  $('dlgMain').onclick = () => { victoryDance.stop(); stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); syncMusic(); };
   $('dlgSound').onclick = () => { save.sound = !save.sound; store(); syncMusic(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
   function menu() {
     dialog('พักก่อน', null, 'ดาวที่ใช้ได้ ★ ' + wallet(), 'เล่นต่อ', null);
@@ -1058,8 +1059,7 @@
     const wearing = save.outfit === item.id;
     const owned = item === plain || save.outfits.includes(item.id);
     const balance = wallet();
-    $('wai').src = portrait(item);
-    $('wai').alt = 'เป็ดหัวหม้อสวม' + item.name + ' ยกปีกไหว้';
+    victoryDance.show(portrait(item), item.name);
     $('outfitName').textContent = item.name;
     $('outfitWallet').textContent = 'ดาวสะสม ★ ' + balance;
     $('outfitStatus').textContent = wearing ? 'กำลังสวมใส่' : owned ? 'มีชุดนี้แล้ว' :
@@ -1644,7 +1644,10 @@
       }
       if (arrival.age >= arrival.end) finishArrival();
     }
-    if (!document.hidden) drawSalutes(dt);
+    if (!document.hidden) {
+      drawSalutes(dt);
+      if (!$('overlay').hidden) victoryDance.update(dt);
+    }
     if (!document.hidden) { updateSpray(dt); updateSparks(dt); }
     updateIdle(dt);
     draw(now / 1000);

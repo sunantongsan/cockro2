@@ -1,21 +1,31 @@
 {
-  "revision": 30,
+  "revision": 31,
   "minEngine": 2,
   "files": [
     {
       "path": "index.html",
-      "bytes": 3967,
-      "sha256": "22e8889011e928ce15cea5241b4066c740639dd1dc8990b82ab4d83f9a0b4d34"
+      "bytes": 4110,
+      "sha256": "807fd0838f8ae325b8f897fbea423470f8181332683567038dd08608cf4e8c36"
     },
     {
       "path": "game.css",
-      "bytes": 14707,
-      "sha256": "ba22970ec399661be103b2c05b6031c46aaf14912872cc83bfb6e341b68438db"
+      "bytes": 14681,
+      "sha256": "d94cc0c8f02667e1b24992ed7fa5f4e56b5851577c9a768e2eb57081f6ab2fae"
     },
     {
       "path": "game.js",
-      "bytes": 91364,
-      "sha256": "be18d7a9ff3395bfdcc501a549791f8fbcd2853531539a94ded86606e0fbca67"
+      "bytes": 91473,
+      "sha256": "1fad816a0eddd7d82d71eafa1ebde2d826e73b1834d71ef437350e57338fef54"
+    },
+    {
+      "path": "victory-dance.js",
+      "bytes": 9410,
+      "sha256": "501deb028bd1eb31bf47a4b7014f0d4e3a1258d731c2d4846ad8018edec68675"
+    },
+    {
+      "path": "dance-costumes.webp",
+      "bytes": 185084,
+      "sha256": "dcaabf70922eaad5fcbcabceaa13837400cc084a2ae73449279e7a1cf0bfec45"
     },
     {
       "path": "defense.js",
