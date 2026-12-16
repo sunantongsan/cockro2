@@ -76,8 +76,8 @@
 
   let board, bumps, leaving, effects, done, cell, ox, oy, W, H, tut = null;
 
-  const idleWait = 8, hintDuration = 1.32;
-  let idleSeconds = 0, hintDuck = null;
+  const idleWait = 8, hintDuration = 1.6;
+  let idleSeconds = 0, hintDuck = null, hintQuacks = 0;
   let hearts = 3, rewardRequest = 0, pendingReward = 0, rewardKind = 'hearts';
   let combo = 0, lastExit = 0, cheered = false;
 
@@ -288,6 +288,345 @@
     }
     if (Math.random() < .35) foam.push({x: x - dx * .2, y: y - dy * .2, age: 0, life: .5, size: big ? .15 : .11});
   }
+  // ---------- exit styles ----------
+  // Each runner picks a random look: fire trail, jet, bouncing ball, flapping flight, rainbow comet.
+  const EXITS = ['fire', 'jet', 'ball', 'flap', 'rainbow'];
+  const EXIT_SPEED = { fire: 9, jet: 14, ball: 7.5, flap: 6.5, rainbow: 10 };
+  const RAINBOW = ['#ff4d5e', '#ff9b2f', '#ffe24a', '#53e07a', '#43b4ff', '#a066ff'];
+  let lastExitStyle = '', sparks = [];
+  function pickExit() {
+    let s;
+    do s = EXITS[Math.floor(Math.random() * EXITS.length)]; while (s === lastExitStyle);
+    return lastExitStyle = s;
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // Soft glows, stars and feathers are drawn once and stamped: per-particle gradients stutter on phones.
+  const fxCache = {};
+  function fxSprite(key, paint) {
+    if (fxCache[key]) return fxCache[key];
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    paint(c.getContext('2d'));
+    return fxCache[key] = c;
+  }
+  function glowSprite(r, g, b) {
+    return fxSprite('g' + r + ',' + g + ',' + b, c => {
+      const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, `rgba(${r},${g},${b},1)`); grad.addColorStop(.38, `rgba(${r},${g},${b},.6)`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      c.fillStyle = grad; c.fillRect(0, 0, 64, 64);
+    });
+  }
+  // A flame tongue: hot core low down, licking upwards into a darker tip.
+  function flameSprite(stage) {
+    return fxSprite('fl' + stage, c => {
+      const [edge, mid, core] = [['#ff7a1a', '#ffc23d', '#fff6c4'], ['#ff5a12', '#ff9a26', '#ffe07a'], ['#c8260e', '#f0561a', '#ff9a3a']][stage];
+      c.shadowColor = edge; c.shadowBlur = 8;
+      c.beginPath(); c.moveTo(32, 4);
+      c.bezierCurveTo(40, 18, 54, 30, 52, 44); c.bezierCurveTo(50, 56, 40, 61, 32, 61);
+      c.bezierCurveTo(24, 61, 14, 56, 12, 44); c.bezierCurveTo(10, 30, 24, 18, 32, 4);
+      const g = c.createRadialGradient(32, 46, 2, 32, 40, 30);
+      g.addColorStop(0, core); g.addColorStop(.45, mid); g.addColorStop(1, edge);
+      c.fillStyle = g; c.fill();
+      c.shadowBlur = 0; c.globalAlpha = .9;
+      c.beginPath(); c.ellipse(32, 46, 8, 11, 0, 0, Math.PI * 2); c.fillStyle = core; c.fill();
+    });
+  }
+  function starSprite(color) {
+    return fxSprite('s' + color, c => {
+      const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, color + '99'); grad.addColorStop(.35, color + '44'); grad.addColorStop(1, color + '00');
+      c.fillStyle = grad; c.fillRect(0, 0, 64, 64);
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 9 : 22;
+        c.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
+      }
+      c.closePath(); c.fillStyle = color; c.fill();
+      c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.lineJoin = 'round'; c.stroke();
+      c.beginPath(); c.arc(32, 32, 5, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+    });
+  }
+  function featherSprite(white) {
+    return fxSprite('f' + white, c => {
+      c.translate(32, 32); c.rotate(-.5);
+      c.beginPath(); c.moveTo(0, -26);
+      c.bezierCurveTo(13, -14, 11, 12, 0, 26); c.bezierCurveTo(-11, 12, -13, -14, 0, -26);
+      const grad = c.createLinearGradient(-10, 0, 10, 0);
+      grad.addColorStop(0, white ? '#dfe6ea' : '#ffbf2a'); grad.addColorStop(.5, white ? '#ffffff' : '#ffe680'); grad.addColorStop(1, white ? '#cfd8de' : '#f2a516');
+      c.fillStyle = grad; c.fill();
+      c.strokeStyle = white ? '#9aa8b2' : '#c98400'; c.lineWidth = 2; c.stroke();
+      c.beginPath(); c.moveTo(0, -22); c.lineTo(0, 30); c.stroke();
+    });
+  }
+  function spark(p) {
+    if (sparks.length < 560) sparks.push(Object.assign({ z: 0, vx: 0, vy: 0, vz: 0, age: 0, rot: 0, vr: 0, g: 0, drag: 0, grow: 0 }, p));
+  }
+  function ringAt(x, y, size, color, life = .5, grow = 1.4) { spark({ kind: 'ring', x, y, size, color, life, grow }); }
+
+  // A burst the moment the runner takes off, so each style reads at a glance.
+  function launchExit(l, dx, dy) {
+    const x = l.x + .5, y = l.y + .5, big = l.duck.mascot ? 1.3 : 1;
+    if (l.fx === 'fire') {
+      for (let i = 0; i < 18; i++) { const a = rnd(0, Math.PI * 2), v = rnd(.8, 2.4);
+        spark({ kind: 'flame', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: rnd(.4, 1.4), drag: 3, life: rnd(.35, .6), size: rnd(.4, .7) * big }); }
+      ringAt(x, y, .3, '#ffb347', .45, 2.2);
+      sample('water-run', .22, 1.6);
+    } else if (l.fx === 'jet') {
+      for (let i = 0; i < 22; i++) { const a = rnd(0, Math.PI * 2), v = rnd(1.5, 3.5);
+        spark({ kind: 'smoke', x: x - dx * .3, y: y - dy * .3, vx: Math.cos(a) * v - dx * 1.5, vy: Math.sin(a) * v * .8 - dy * 1.5, vz: rnd(0, .4), drag: 3.2, life: rnd(.6, 1), size: rnd(.4, .7) * big, grow: 1.2 }); }
+      ringAt(x, y, .25, '#fff2c4', .35, 3.2); ringAt(x, y, .2, '#ffd166', .5, 2);
+      sample('water-run', .5, .55);
+    } else if (l.fx === 'ball') {
+      ringAt(x, y, .25, '#fff6c8', .4, 1.6);
+    } else if (l.fx === 'flap') {
+      for (let i = 0; i < 6; i++) spark({ kind: 'feather', white: !!l.duck.mascot, x: x + rnd(-.3, .3), y: y + rnd(-.3, .3), z: rnd(.2, .5), vx: rnd(-.8, .8), vy: rnd(-.6, .6), vz: rnd(.4, 1.1), g: 1.3, drag: 1.4, life: rnd(1.2, 1.7), size: rnd(.2, .28), rot: rnd(0, 6), vr: rnd(-5, 5), seed: rnd(0, 9) });
+      sample('quack1', .3, 1.25);
+    } else if (l.fx === 'rainbow') {
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2;
+        spark({ kind: 'star', color: RAINBOW[i % 6], x, y, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 1.8, vz: rnd(.3, 1), g: .8, drag: 2.5, life: rnd(.6, .9), size: rnd(.25, .36), rot: rnd(0, 6), vr: rnd(-8, 8) }); }
+      ringAt(x, y, .3, '#ffffff', .45, 2.4);
+      sample('quack1', .26, 1.6);
+    }
+  }
+
+  // Particles left along the way, emitted on a fixed clock so the trail stays even at any frame rate.
+  function emitExit(l, px, py, dx, dy, dt) {
+    const big = l.duck.mascot ? 1.25 : 1, qx = -dy, qy = dx;
+    l.emit = (l.emit || 0) + dt * (reducedMotion.matches ? .4 : 1);
+    // The jet glows while it charges; everything else starts once the runner moves.
+    if (!l.d && l.fx !== 'jet') { l.emit = 0; return; }
+    while (l.emit > .016) {
+      l.emit -= .016; const n = l.tick = (l.tick || 0) + 1;
+      if (l.fx === 'fire') {
+        for (let i = 0; i < 2; i++) { const side = rnd(-.17, .17);
+          spark({ kind: 'flame', x: px - dx * .3 + qx * side, y: py - dy * .3 + qy * side, vx: -dx * rnd(.1, .7) + qx * rnd(-.3, .3), vy: -dy * rnd(.1, .7) + qy * rnd(-.3, .3), vz: rnd(.5, 1.3), life: rnd(.45, .8), size: rnd(.42, .66) * big }); }
+        // Flames that stay put make the burning track left on the water.
+        if (n % 3 === 0) spark({ kind: 'flame', x: px - dx * .4 + qx * rnd(-.08, .08), y: py - dy * .4 + qy * rnd(-.08, .08), vz: .22, life: rnd(.95, 1.35), size: rnd(.42, .55) * big });
+        if (n % 2 === 0) spark({ kind: 'ember', x: px - dx * .3, y: py - dy * .3, z: .2, vx: rnd(-.9, .9), vy: rnd(-.9, .9), vz: rnd(1.6, 2.7), g: 3.6, life: rnd(.6, 1), size: rnd(.06, .1) });
+        if (n % 7 === 0) spark({ kind: 'smoke', x: px - dx * .6, y: py - dy * .6, z: .6, vz: .7, life: rnd(.9, 1.3), size: .35 * big, grow: .9, dark: true });
+      } else if (l.fx === 'jet') {
+        const charge = l.d ? 1 : Math.min(1, l.age / windup);
+        const nx = px - dx * .42 * big, ny = py - dy * .42 * big;
+        for (let i = 0; i < (l.d ? 3 : 1); i++)
+          spark({ kind: 'flame', x: nx, y: ny, z: .05, vx: -dx * rnd(3, 7) * charge + qx * rnd(-.5, .5), vy: -dy * rnd(3, 7) * charge + qy * rnd(-.5, .5), vz: rnd(0, .3), life: rnd(.18, .32), size: rnd(.3, .46) * big * (.5 + charge * .5) });
+        if (l.d && n % 2 === 0) spark({ kind: 'smoke', x: px - dx * .9, y: py - dy * .9, vx: -dx * rnd(.8, 1.8) + qx * rnd(-.5, .5), vy: -dy * rnd(.8, 1.8) + qy * rnd(-.5, .5), vz: rnd(.1, .4), drag: 1.8, life: rnd(.7, 1.1), size: rnd(.38, .5) * big, grow: 1.3 });
+        if (l.d && n % 3 === 0) spark({ kind: 'ember', x: nx, y: ny, z: .1, vx: -dx * rnd(2, 4) + qx * rnd(-1.5, 1.5), vy: -dy * rnd(2, 4) + qy * rnd(-1.5, 1.5), vz: rnd(.6, 1.6), g: 3, life: rnd(.4, .7), size: rnd(.05, .09) });
+      } else if (l.fx === 'flap') {
+        if (n % 9 === 0) spark({ kind: 'feather', white: !!l.duck.mascot, x: px + rnd(-.25, .25), y: py + rnd(-.25, .25), z: .35, vx: -dx * rnd(.3, .9) + rnd(-.4, .4), vy: -dy * rnd(.3, .9) + rnd(-.4, .4), vz: rnd(.2, .7), g: 1.2, drag: 1.5, life: rnd(1.2, 1.6), size: rnd(.18, .26), rot: rnd(0, 6), vr: rnd(-6, 6), seed: rnd(0, 9) });
+        if (n % 4 === 0) spark({ kind: 'twinkle', color: '#fffbe0', x: px - dx * rnd(.3, .9) + qx * rnd(-.4, .4), y: py - dy * rnd(.3, .9) + qy * rnd(-.4, .4), z: .3, life: .35, size: rnd(.1, .18) });
+      } else if (l.fx === 'rainbow') {
+        if (n % 3 === 0) spark({ kind: 'star', color: RAINBOW[Math.floor(Math.random() * 6)], x: px - dx * .3 + qx * rnd(-.25, .25), y: py - dy * .3 + qy * rnd(-.25, .25), z: .1, vx: -dx * rnd(.2, .8) + qx * rnd(-1, 1), vy: -dy * rnd(.2, .8) + qy * rnd(-1, 1), vz: rnd(.3, 1), g: .7, drag: 1, life: rnd(.6, 1), size: rnd(.2, .34), rot: rnd(0, 6), vr: rnd(-8, 8) });
+        if (n % 2 === 0) spark({ kind: 'twinkle', color: '#ffffff', x: px - dx * rnd(.4, 2.6) + qx * rnd(-.35, .35), y: py - dy * rnd(.4, 2.6) + qy * rnd(-.35, .35), z: .05, life: rnd(.3, .5), size: rnd(.12, .24) });
+      }
+    }
+    // Ball bounces and wing beats each touch the water once per cycle.
+    if (l.fx === 'ball' && l.d) {
+      const hop = Math.floor(l.d / BALL_HOP);
+      if (hop !== (l.hop ?? 0)) {
+        l.hop = hop;
+        splashAt(px, py, 7, .6, .8); ringAt(px, py, .22, '#effffb', .45, 1.5);
+        waterSound('land', .26, 50);
+      }
+    }
+    if (l.fx === 'flap') {
+      const beat = Math.floor(l.age * 28 / (Math.PI * 2));
+      if (beat !== (l.beat ?? -1)) { l.beat = beat; if (l.age > .15) ringAt(px, py, .2, '#e6fff7', .5, 1.1); }
+    }
+  }
+  const BALL_HOP = 1.25;
+  function updateSparks(dt) {
+    for (const p of sparks) {
+      p.age += dt;
+      if (p.drag) { const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k; if (p.kind === 'feather') p.vz = Math.max(p.vz, -.5); }
+      p.vz -= p.g * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt;
+      if (p.kind === 'feather') { p.x += Math.sin(p.age * 5 + p.seed) * dt * .7; if (p.z < 0) { p.z = 0; p.vz = 0; p.vr *= .9; } }
+      else if (p.kind === 'ember' && p.z < 0) p.age = p.life;
+    }
+    sparks = sparks.filter(p => p.age < p.life);
+  }
+  const FLAME_MID = [255, 140, 36], FLAME_COOL = [220, 54, 22];
+  function drawSparks() {
+    if (!sparks.length) return;
+    ctx.save();
+    // Smoke, rings and feathers sit on the water normally; fire and stars add light.
+    for (const p of sparks) {
+      const t = p.age / p.life, x = ox + p.x * cell, y = oy + p.y * cell - p.z * cell;
+      if (p.kind === 'smoke') {
+        const r = cell * p.size * (1 + p.grow * t);
+        ctx.globalAlpha = (p.dark ? .32 : .42) * (1 - t) * Math.min(1, t * 6);
+        const img = p.dark ? glowSprite(70, 60, 60) : glowSprite(236, 240, 245);
+        ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+      } else if (p.kind === 'ring') {
+        const r = cell * (p.size + p.grow * t);
+        ctx.globalAlpha = (1 - t) * .85;
+        ellipse(x, y, r, r * .78, null, p.color, Math.max(1.5, cell * .06 * (1 - t)));
+      } else if (p.kind === 'flame') {
+        const r = cell * p.size * (t < .12 ? .55 + t / .12 * .45 : 1 - (t - .12) * .6);
+        const wob = Math.sin(p.age * 22 + p.x * 7) * .12;
+        ctx.globalAlpha = Math.min(1, Math.pow(1 - t, .8) * 1.1);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(wob);
+        ctx.drawImage(flameSprite(t < .3 ? 0 : t < .62 ? 1 : 2), -r * .8, -r * 1.5, r * 1.6, r * 1.9);
+        ctx.restore();
+      } else if (p.kind === 'feather') {
+        const r = cell * p.size;
+        ctx.globalAlpha = Math.min(1, (1 - t) * 3);
+        if (p.z > .02) ellipse(ox + p.x * cell, oy + p.y * cell, r * .35, r * .2, 'rgba(0,0,0,.12)');
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.scale(1, .55 + .45 * Math.abs(Math.sin(p.age * 4 + p.seed)));
+        ctx.drawImage(featherSprite(p.white), -r, -r, r * 2, r * 2); ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of sparks) {
+      const t = p.age / p.life, x = ox + p.x * cell, y = oy + p.y * cell - p.z * cell;
+      if (p.kind === 'flame') {
+        // A faint warm halo; the flame body itself is drawn above with normal blending so it stays orange.
+        const c = t < .3 ? FLAME_MID : FLAME_COOL, r = cell * p.size * 1.1;
+        ctx.globalAlpha = .16 * (1 - t);
+        ctx.drawImage(glowSprite(c[0], c[1], c[2]), x - r, y - r * 1.1, r * 2, r * 2);
+      } else if (p.kind === 'ember') {
+        const r = cell * p.size * 2.2;
+        ctx.globalAlpha = (1 - t) * (.7 + .3 * Math.sin(p.age * 40));
+        ctx.drawImage(glowSprite(255, 190, 80), x - r, y - r, r * 2, r * 2);
+      } else if (p.kind === 'star') {
+        const r = cell * p.size * (t < .15 ? t / .15 : 1) * (1 + .15 * Math.sin(p.age * 18));
+        ctx.globalAlpha = Math.min(1, (1 - t) * 1.8);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.drawImage(starSprite(p.color), -r, -r, r * 2, r * 2); ctx.restore();
+      } else if (p.kind === 'twinkle') {
+        const r = cell * p.size * Math.sin(Math.PI * t);
+        ctx.globalAlpha = .95; ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(1, cell * .025); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke();
+        const k = r * .7; ctx.drawImage(glowSprite(255, 255, 255), x - k, y - k, k * 2, k * 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  // A long flame from the tail, with a white-blue core and shock diamonds.
+  function drawJetFlame(x, y, heading, l, time) {
+    const big = l.duck.mascot ? 1.18 : 1;
+    const charge = l.d ? 1 : Math.min(1, l.age / windup);
+    const flick = 1 + .14 * Math.sin(time * 70) + .08 * Math.sin(time * 113);
+    const L = cell * (l.d ? 1.9 : .5 * charge) * flick * big, w = cell * .19 * big, tail = -cell * .36 * big;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(heading);
+    const outer = ctx.createLinearGradient(tail, 0, tail - L, 0);
+    outer.addColorStop(0, 'rgba(255,190,60,.95)'); outer.addColorStop(.3, 'rgba(255,110,20,.85)'); outer.addColorStop(.7, 'rgba(225,50,15,.5)'); outer.addColorStop(1, 'rgba(180,30,10,0)');
+    ctx.fillStyle = outer;
+    ctx.beginPath(); ctx.moveTo(tail, -w);
+    ctx.quadraticCurveTo(tail - L * .35, -w * 1.35, tail - L, 0);
+    ctx.quadraticCurveTo(tail - L * .35, w * 1.35, tail, w); ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const core = ctx.createLinearGradient(tail, 0, tail - L * .62, 0);
+    core.addColorStop(0, 'rgba(255,255,255,1)'); core.addColorStop(.4, 'rgba(140,215,255,.85)'); core.addColorStop(1, 'rgba(80,140,255,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath(); ctx.moveTo(tail, -w * .5);
+    ctx.quadraticCurveTo(tail - L * .25, -w * .55, tail - L * .62, 0);
+    ctx.quadraticCurveTo(tail - L * .25, w * .55, tail, w * .5); ctx.closePath(); ctx.fill();
+    if (l.d) for (let i = 1; i <= 3; i++) {
+      const sx = tail - L * (.12 + i * .13), k = w * (.5 - i * .1);
+      ctx.globalAlpha = .9 - i * .2;
+      ctx.drawImage(glowSprite(255, 255, 255), sx - k * 1.4, -k, k * 2.8, k * 2);
+    }
+    ctx.globalAlpha = .55; const n = cell * .36 * big * (.6 + .4 * charge);
+    ctx.drawImage(glowSprite(255, 230, 170), tail - n, -n, n * 2, n * 2);
+    // Speed lines streaming past.
+    if (l.d) {
+      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1.2, cell * .03);
+      for (let i = 0; i < 4; i++) {
+        const lane = (i - 1.5) * cell * .26, off = ((time * 9 + i * .37) % 1) * cell * 1.2;
+        ctx.globalAlpha = .55;
+        ctx.beginPath(); ctx.moveTo(tail - cell * .2 - off, lane); ctx.lineTo(tail - cell * .75 - off, lane); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Six bands ripple out behind the duck and taper towards the tail.
+  function drawRainbow(l, time) {
+    if (!l.d) return;
+    const [dx, dy] = R.DIRS[l.duck.dir], qx = -dy, qy = dx;
+    const head = l.d - .2, tailD = Math.max(0, l.d - 3.4), steps = 16, band = .09 * (l.duck.mascot ? 1.2 : 1);
+    if (head <= tailD) return;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = band * cell * 1.15;
+    for (let b = 0; b < 6; b++) {
+      ctx.strokeStyle = RAINBOW[b];
+      let prev = null;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps, d = tailD + (head - tailD) * f;
+        const wave = Math.sin(d * 3.2 - time * 10) * .09 * (1 - f * .8);
+        const off = ((b - 2.5) * band) * (.35 + .65 * f) + wave;
+        const px = ox + (l.x + .5 + dx * d + qx * off) * cell, py = oy + (l.y + .5 + dy * d + qy * off) * cell;
+        if (prev) { ctx.globalAlpha = .9 * f; ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(px, py); ctx.stroke(); }
+        prev = [px, py];
+      }
+    }
+    // A white sheen down the middle.
+    ctx.globalCompositeOperation = 'lighter';
+    const hx = ox + (l.x + .5 + dx * l.d) * cell, hy = oy + (l.y + .5 + dy * l.d) * cell, r = cell * .7;
+    ctx.globalAlpha = .4; ctx.drawImage(glowSprite(255, 250, 220), hx - r, hy - r, r * 2, r * 2);
+    ctx.restore();
+  }
+
+  function drawRunner(l, time) {
+    const [dx, dy] = R.DIRS[l.duck.dir], heading = ANGLE[l.duck.dir];
+    const x = ox + (l.x + .5 + dx * l.d) * cell, y = oy + (l.y + .5 + dy * l.d) * cell;
+    const p = Math.min(1, l.age / windup), squeeze = Math.sin(Math.PI * p);
+    if (l.fx === 'ball' && l.d) { drawBall(l, x, y, time); return; }
+    if (l.fx === 'jet') drawJetFlame(x, y, heading, l, time);
+    if (l.fx === 'fire') {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .3 + .12 * Math.sin(time * 30);
+      const r = cell * .75; ctx.drawImage(glowSprite(255, 140, 40), x - r, y - r, r * 2, r * 2); ctx.restore();
+    }
+    let lift = 0, shadow = true;
+    if (l.fx === 'flap') {
+      const beat = Math.sin(l.age * 28);
+      lift = Math.min(1, l.age / .35) * .34 + beat * .04;
+      l.duck.flap = .5 + .5 * beat;
+      shadow = false;
+      ellipse(x, y + cell * .05, cell * .3 * (1 - lift * .5), cell * .22 * (1 - lift * .5), 'rgba(0,0,0,.16)');
+    }
+    ctx.save(); ctx.translate(x - dx * cell * .07 * squeeze, y - dy * cell * .07 * squeeze - lift * cell);
+    ctx.rotate(Math.sin(p * Math.PI * 5) * squeeze * .22);
+    const up = 1 + lift * .35;
+    ctx.scale((1 + squeeze * (dy ? .13 : -.12)) * up, (1 + squeeze * (dx ? .13 : -.12)) * up);
+    duckShape(l.duck, 0, 0, cell, time * 2, squeeze > .5 ? 1 : 0, undefined, shadow);
+    ctx.restore();
+  }
+
+  // The duck curls into a glossy ball that rolls and bounces across the pond.
+  function drawBall(l, x, y, time) {
+    const [dx, dy] = R.DIRS[l.duck.dir], m = l.duck.mascot;
+    const hop = Math.floor(l.d / BALL_HOP), u = (l.d % BALL_HOP) / BALL_HOP;
+    const amp = hop === 0 ? .75 : .55, h = amp * Math.sin(Math.PI * u);
+    const land = Math.max(0, 1 - Math.min(u, 1 - u) / .1), squash = land * .22;
+    const r = cell * .44 * (m ? 1.18 : 1), sc = 1 + h * .45;
+    ellipse(x, y + cell * .08, r * (1 - h * .45), r * .55 * (1 - h * .45), `rgba(0,0,0,${.2 - h * .12})`);
+    const spin = (dx || -dy) * l.d / .42;
+    // Motion arcs trailing the spin.
+    ctx.save(); ctx.translate(x, y - h * cell); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5, cell * .04);
+    const back = Math.atan2(-dy, -dx);
+    for (let i = 0; i < 3; i++) { const rr = r * sc * (1.18 + i * .16); ctx.globalAlpha = .6 - i * .17;
+      ctx.beginPath(); ctx.arc(0, 0, rr, back - .55 + i * .08, back + .55 - i * .08); ctx.stroke(); }
+    ctx.restore();
+    ctx.save(); ctx.translate(x, y - h * cell);
+    ctx.scale(sc * (1 + squash), sc * (1 - squash));
+    const base = ctx.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r);
+    base.addColorStop(0, m ? '#ffffff' : '#fff2a0'); base.addColorStop(1, m ? '#c9d3d8' : '#f1b400');
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = base; ctx.fill();
+    ctx.save(); ctx.clip(); ctx.rotate(spin);
+    duckShape(l.duck, 0, 0, cell * .98, time, 0, -Math.PI / 2, false);
+    ctx.restore();
+    const shine = ctx.createRadialGradient(-r * .35, -r * .42, 0, -r * .35, -r * .42, r * .62);
+    shine.addColorStop(0, 'rgba(255,255,255,.85)'); shine.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = shine; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    const rim = ctx.createRadialGradient(0, 0, r * .6, 0, 0, r);
+    rim.addColorStop(0, 'rgba(120,70,0,0)'); rim.addColorStop(1, m ? 'rgba(60,80,90,.35)' : 'rgba(150,80,0,.45)');
+    ctx.fillStyle = rim; ctx.fill();
+    ctx.lineWidth = Math.max(1.5, cell * .035); ctx.strokeStyle = m ? '#8fa0aa' : '#c98400'; ctx.stroke();
+    ctx.restore();
+  }
+
   function updateSpray(dt) {
     for (const d of drops) {
       d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 9.5 * dt;
@@ -313,7 +652,7 @@
   function drawWakes() {
     ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#ecfffa';
     for (const l of leaving) {
-      if (!l.d) continue;
+      if (!l.d || l.fx === 'ball' || l.fx === 'flap') continue;
       const [dx, dy] = R.DIRS[l.duck.dir], len = Math.min(l.d, 2.6);
       // Fade as the runner leaves the pond edge.
       const hx0 = l.x + .5 + dx * l.d, hy0 = l.y + .5 + dy * l.d;
@@ -403,7 +742,7 @@
       hatchEggs(true);
     }
     combo = 0; lastExit = 0; cheered = false;
-    leaving = []; effects = []; drops = []; foam = []; resetIdle(); done = false;
+    leaving = []; effects = []; drops = []; foam = []; sparks = []; resetIdle(); done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
     $('tip').textContent = board.locks?.length ? 'พาเป็ดที่มีกุญแจออก เพื่อเปิดประตูรูปเดียวกัน' : board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
@@ -621,7 +960,7 @@
       paintPen(boardDpr());
       if (board.locks.every(gate => !board.grid[gate.y][gate.x])) $('tip').style.opacity = 0;
     }
-    leaving.push({ duck, x, y, d: 0, age: 0 });
+    leaving.push({ duck, x, y, d: 0, age: 0, fx: pickExit() });
     hud();
     if (tut) tutorialNext();
     if (duck.mascot) done = true; else checkpoint();
@@ -918,9 +1257,9 @@
     ctx.restore();
   }
   // In duck-local coordinates the bill points right. The sprite covers the wing roots.
-  function drawHintWings(size, mascot, phase) {
-    const beats = reducedMotion.matches ? 1 : 3;
-    const spread = Math.sin(Math.PI * beats * phase) ** 2;
+  function drawHintWings(size, mascot, phase, forced) {
+    const beats = reducedMotion.matches ? 1 : 9;
+    const spread = forced ?? Math.sin(Math.PI * beats * phase) ** 2;
     if (spread < .01) return;
     for (const side of [-1, 1]) {
       ctx.save();
@@ -976,7 +1315,7 @@
     if (hinting) {
       const phase = (idleSeconds - idleWait) / hintDuration;
       drawHintWings(s, m, phase);
-    }
+    } else if (duck.flap !== undefined) drawHintWings(s * 1.25, m, 0, duck.flap);
     if (duckSprites.naturalWidth && duckSprites.complete) {
       // The atlas faces down. Align its bill with the puzzle's movement vector.
       ctx.rotate(-Math.PI / 2);
@@ -1153,7 +1492,7 @@
 
   function resetIdle() {
     idleSeconds = 0;
-    hintDuck = null;
+    hintDuck = null; hintQuacks = 0;
   }
 
   function updateIdle(dt) {
@@ -1167,6 +1506,12 @@
     if (!hintDuck) {
       const free = R.freeDuck(board);
       if (free) hintDuck = board.grid[free[1]][free[0]];
+    }
+    // Rapid quacks while it hops: "I'm over here!"
+    const due = Math.floor((idleSeconds - idleWait) / .17) + 1;
+    if (hintDuck && hintQuacks < Math.min(due, 8)) {
+      hintQuacks++;
+      sample('quack1', .3, 1.3 + Math.random() * .25 + (hintQuacks % 2) * .12);
     }
   }
 
@@ -1199,21 +1544,20 @@
       const positionKey = x + ',' + y;
       const pose = offset[positionKey] ? 0 : glancePose(d, time);
       const o = offset[positionKey] || [0, 0];
+      if (d === hintDuck && !reducedMotion.matches) {
+        // Quick hops, each a little lower, so the hint reads from across the board.
+        const ph = Math.min(1, (idleSeconds - idleWait) / hintDuration), hops = 5;
+        o[1] = o[1] - Math.abs(Math.sin(ph * Math.PI * hops)) * cell * .3 * (1 - ph * .4);
+        ellipse(ox + (x + .5) * cell, oy + (y + .56) * cell, cell * .28, cell * .2, 'rgba(0,0,0,.16)');
+      }
       duckShape(d, ox + (x + 0.5) * cell + o[0], oy + (y + 0.5) * cell + o[1], cell, time, pose);
       if (d.key !== undefined) keyBadge(ctx,ox+(x+.78)*cell+o[0],oy+(y+.23)*cell+o[1],cell*.20,d.key);
       if (d.stubborn) turnArrow(ox + (x + .5) * cell + o[0], oy + (y + .5) * cell + o[1], d.dir, time);
       if (d.sleepy) snore(ox + (x + .66) * cell + o[0], oy + (y + .3) * cell + o[1], time + d.id);
     }
-    for (const l of leaving) {
-      const [dx, dy] = R.DIRS[l.duck.dir];
-      const x = ox + (l.x + .5 + dx * l.d) * cell, y = oy + (l.y + .5 + dy * l.d) * cell;
-      const p = Math.min(1, l.age / windup), squeeze = Math.sin(Math.PI * p);
-      ctx.save(); ctx.translate(x - dx * cell * .07 * squeeze, y - dy * cell * .07 * squeeze);
-      ctx.rotate(Math.sin(p * Math.PI * 5) * squeeze * .22);
-      ctx.scale(1 + squeeze * (dy ? .13 : -.12), 1 + squeeze * (dx ? .13 : -.12));
-      duckShape(l.duck, 0, 0, cell, time * 2, squeeze > .5 ? 1 : 0);
-      ctx.restore();
-    }
+    for (const l of leaving) if (l.fx === 'rainbow') drawRainbow(l, time);
+    drawSparks();
+    for (const l of leaving) drawRunner(l, time);
     drawDrops();
     for (const e of effects) if (e.kind === 'combo') {
       const p = Math.min(1, e.t / .18), a = 1 - Math.max(0, (e.t - .6) / .4);
@@ -1267,24 +1611,28 @@
     for (const l of leaving) {
       l.age += dt;
       const before = l.d;
-      l.d = Math.max(0, l.age - windup) * 9;
+      l.d = Math.max(0, l.age - windup) * (EXIT_SPEED[l.fx] || 9);
       const [dx, dy] = R.DIRS[l.duck.dir];
       if (!before && l.d) {
         splashAt(l.x + .5, l.y + .5, l.duck.mascot ? 16 : 9, .8, l.duck.mascot ? 1.3 : 1);
         waterSound('water-run', l.duck.mascot ? .5 : .34, 60);
+        launchExit(l, dx, dy);
       }
       // Spray only while the runner is still over the pond (plus a little past the edge).
       const px = l.x + .5 + dx * l.d, py = l.y + .5 + dy * l.d;
-      if (l.d && px > -.6 && py > -.6 && px < board.cols + .6 && py < board.rows + .6) {
+      const onPond = px > -.6 && py > -.6 && px < board.cols + .6 && py < board.rows + .6;
+      if (l.d && onPond && l.fx !== 'ball' && l.fx !== 'flap') {
         l.sprayed = (l.sprayed || 0) + dt;
-        while (l.sprayed > .028) { l.sprayed -= .028; sprayBehind(px, py, dx, dy, l.duck.mascot); }
+        const gap = l.fx === 'jet' ? .02 : l.fx === 'fire' ? .05 : .028;
+        while (l.sprayed > gap) { l.sprayed -= gap; sprayBehind(px, py, dx, dy, l.duck.mascot || l.fx === 'jet'); }
       }
+      if (px > -1.6 && py > -1.6 && px < board.cols + 1.6 && py < board.rows + 1.6) emitExit(l, px, py, dx, dy, dt);
       if (l.duck.mascot && l.d >= (R.path(board.cols, board.rows, l.x, l.y, l.duck.dir).length + 1)) {
         l.d = far;
         win();
       }
     }
-    leaving = leaving.filter(l => l.d < far);
+    leaving = leaving.filter(l => l.d < far + (l.fx === 'rainbow' && !l.duck.mascot ? 3.5 : 0));
     effects.forEach(e => e.t += dt); effects = effects.filter(e => e.t < (e.kind === 'say' || e.kind === 'combo' ? 1 : 0.4));
     if (!document.hidden && $('overlay').hidden && $('ad').hidden && arrival) {
       arrival.age += dt;
@@ -1297,7 +1645,7 @@
       if (arrival.age >= arrival.end) finishArrival();
     }
     if (!document.hidden) drawSalutes(dt);
-    if (!document.hidden) updateSpray(dt);
+    if (!document.hidden) { updateSpray(dt); updateSparks(dt); }
     updateIdle(dt);
     draw(now / 1000);
     requestAnimationFrame(frame);
