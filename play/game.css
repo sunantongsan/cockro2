@@ -26,10 +26,10 @@ footer{display:flex;align-items:center;gap:8px;padding:8px 0 14px}
 #coach{position:absolute;left:8px;right:8px;background:#fffbea;border-radius:16px;padding:12px 14px;font-size:16px;text-align:center;box-shadow:0 4px 0 #0003;pointer-events:none;line-height:1.4}
 #coach[hidden]{display:none}#coach small{display:block;color:#8a7a5a;font-size:12px;margin-top:4px}
 #wai{align-self:center;position:relative;width:min(70vw,320px);height:min(42vh,320px)}
-#wai[hidden],#waiDance{display:none}
-#waiPortrait,#waiDance{width:100%;height:100%;object-fit:contain;pointer-events:none}
-#wai.dancing #waiPortrait{opacity:0}
-#wai.dancing #waiDance{position:absolute;inset:0;display:block}
+#wai[hidden],#waiSkit{display:none}
+#waiPortrait,#waiSkit{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#wai.performing #waiPortrait{opacity:var(--portrait-mix,0)}
+#wai.performing #waiSkit{position:absolute;inset:0;display:block;opacity:calc(1 - var(--portrait-mix,0))}
 #ad{position:fixed;inset:0;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 #ad[hidden]{display:none}#ad small{opacity:.6}
 #dlgBody{white-space:pre-line}
@@ -225,4 +225,13 @@ footer {justify-content:flex-end;padding:0 3px 5px}
   .victory section::after {top:clamp(64px,23vh,135px)}
   .victory #dlgStars {font-size:26px}.victory #dlgTitle {font-size:23px}
   #wardrobe {margin-top:2px;padding:6px 9px}
+}
+
+.victory #dlgStars .waitingForWink {opacity:.22}
+.victory #dlgStars .winkPop {display:inline-block;animation:pot-star-pop .54s ease-out both}
+@keyframes pot-star-pop {
+  0% {transform:translateY(5px) scale(.55);opacity:.25}
+  45% {transform:translateY(-5px) scale(1.35);opacity:1}
+  73% {transform:translateY(1px) scale(.94)}
+  100% {transform:none}
 }

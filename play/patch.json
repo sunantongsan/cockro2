@@ -4,28 +4,28 @@
   "files": [
     {
       "path": "index.html",
-      "bytes": 4110,
-      "sha256": "807fd0838f8ae325b8f897fbea423470f8181332683567038dd08608cf4e8c36"
+      "bytes": 4266,
+      "sha256": "550b38a43272ada583d3a6e6c3e227ac4eed416e32263282994e54fba7be29c6"
     },
     {
       "path": "game.css",
-      "bytes": 14681,
-      "sha256": "d94cc0c8f02667e1b24992ed7fa5f4e56b5851577c9a768e2eb57081f6ab2fae"
+      "bytes": 15097,
+      "sha256": "5909b7053b4f74d6e4e870da726a92dfd0b34732495bd9935bcb734d1932ba73"
     },
     {
       "path": "game.js",
-      "bytes": 91473,
-      "sha256": "1fad816a0eddd7d82d71eafa1ebde2d826e73b1834d71ef437350e57338fef54"
+      "bytes": 91901,
+      "sha256": "65d9a865295096cc0cbec77edd8ffa30824998f75962ef6fb093b9b54eba901c"
     },
     {
-      "path": "victory-dance.js",
-      "bytes": 9410,
-      "sha256": "501deb028bd1eb31bf47a4b7014f0d4e3a1258d731c2d4846ad8018edec68675"
+      "path": "victory-skit.js",
+      "bytes": 2522,
+      "sha256": "4f1efc0d66bb5664809ccc40525c0e2063201dbfb66e388277014585f4c0b761"
     },
     {
-      "path": "dance-costumes.webp",
-      "bytes": 185084,
-      "sha256": "dcaabf70922eaad5fcbcabceaa13837400cc084a2ae73449279e7a1cf0bfec45"
+      "path": "pot-slip.ogg",
+      "bytes": 61282,
+      "sha256": "c90f84fa27c813c5c93591201d603b4db32c5e5740e7c6e3c8e406cfac1be527"
     },
     {
       "path": "defense.js",
@@ -156,6 +156,56 @@
       "path": "outfit-monarch.webp",
       "bytes": 46514,
       "sha256": "30daeb3ea9bc3fb7a199a0606af01c2b5d5cbc236be823cc8da7029f10f31921"
+    },
+    {
+      "path": "pot-slip-0.webp",
+      "bytes": 217238,
+      "sha256": "4411a879adcfe7e17e79d12f948d39c294cb93bf9d9af20e8d72e797c8dfaae8"
+    },
+    {
+      "path": "pot-slip-1.webp",
+      "bytes": 206520,
+      "sha256": "196c6ac7295b7ff1623b2edbb0ee6fa6b0cddf44a0bd3c2066a307ac64665693"
+    },
+    {
+      "path": "pot-slip-2.webp",
+      "bytes": 190048,
+      "sha256": "030606dae58adf606ac653468f434a4a7831c2df54d4b5a1f057e261b6f0a326"
+    },
+    {
+      "path": "pot-slip-3.webp",
+      "bytes": 202952,
+      "sha256": "087d181b254e1b342e4c847ea7143d0021bbca41cdb5e604ac17636ba7e10cb0"
+    },
+    {
+      "path": "pot-slip-4.webp",
+      "bytes": 209908,
+      "sha256": "ffb99ac66b44bf577f42ea47ab760199288c56b851778253fb39750f6104ca17"
+    },
+    {
+      "path": "pot-slip-5.webp",
+      "bytes": 214560,
+      "sha256": "0be7846fe5e155b3dc9361b923b836d12833e1e9947a93b8fc52df5c35263f8b"
+    },
+    {
+      "path": "pot-slip-6.webp",
+      "bytes": 222520,
+      "sha256": "f72797037e35461d391e21908572f72dafc9923f5614c9f004c2ba410091d0e7"
+    },
+    {
+      "path": "pot-slip-7.webp",
+      "bytes": 214654,
+      "sha256": "7cf7f14ae0262ccb3984f1a2f658269bd7fbc9c21a640a92992922252b033b67"
+    },
+    {
+      "path": "pot-slip-8.webp",
+      "bytes": 227970,
+      "sha256": "bb50a75ecb86c24dfd5a9a765195cc43882d2957e1235c5040c38c236febf4b6"
+    },
+    {
+      "path": "pot-slip-9.webp",
+      "bytes": 127418,
+      "sha256": "38be3527266ef1e7c948fb492f86a697223ce7ba02be3e4c7fa1b2738502c285"
     }
   ]
 }
