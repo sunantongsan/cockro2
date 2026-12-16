@@ -89,7 +89,7 @@
     try {
       if (!audio) {
         audio = new (window.AudioContext || window.webkitAudioContext)();
-        for (const name of ['base-complete','pond-music','water-run','duck-drop','land','quack1']) {
+        for (const name of ['base-complete','pot-slip','pond-music','water-run','duck-drop','land','quack1']) {
           clips[name] = fetch(name + '.ogg').then(response => {
             if (!response.ok) throw Error('audio unavailable');
             return response.arrayBuffer();
@@ -164,6 +164,7 @@
     sample(name, volume, .9 + Math.random() * .22, delay);
   }
   function stopCelebration() {
+    victorySkit.stop();
     celebrationId++;
     if (fanfare) { fanfare.stop(); fanfare = null; }
     $('celebration').replaceChildren();
@@ -235,8 +236,9 @@
   }
   function celebrate() {
     stopCelebration();
-    sample('base-complete', .75, 1, 0, celebrationId);
-    if (reducedMotion.matches) return;
+    if (reducedMotion.matches) { sample('base-complete', .75, 1, 0, celebrationId); return; }
+    const token = celebrationId;
+    victorySkit.play($('dlgStars').querySelectorAll('span:not(.off)'), () => sample('pot-slip', .90, 1, 0, token));
     skyTime = 0; sky = document.createElement('canvas'); skyBrush = sky.getContext('2d');
     $('celebration').append(sky);
     const colors = ['#ffd477','#fff3c7','#85dec6','#ffa49b','#95caff'];
@@ -1019,12 +1021,13 @@
 
   // ---------- dialog ----------
   let onMain = null;
+  const victorySkit = createVictorySkit($('wai'), $('waiSkit'));
   function dialog(title, starCount, body, mainText, action, bowing) {
     $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
     $('shop').hidden = true; $('shopBtn').hidden = true; $('starVideo').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);
     $('wardrobe').hidden = !bowing;
-    if (bowing) openWardrobe();
+    if (bowing) openWardrobe(); else victorySkit.stop();
     $('wai').hidden = !bowing; $('dlgSound').hidden = !!bowing;
     $('dlgTitle').textContent = title;
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
@@ -1058,8 +1061,12 @@
     const wearing = save.outfit === item.id;
     const owned = item === plain || save.outfits.includes(item.id);
     const balance = wallet();
-    $('wai').src = portrait(item);
-    $('wai').alt = 'เป็ดหัวหม้อสวม' + item.name + ' ยกปีกไหว้';
+    if (victorySkit.stop()) {
+      celebrationId++;
+      if (fanfare) { fanfare.stop(); fanfare = null; }
+    }
+    $('waiPortrait').src = portrait(item);
+    $('waiPortrait').alt = 'เป็ดหัวหม้อสวม' + item.name + ' ยกปีกไหว้';
     $('outfitName').textContent = item.name;
     $('outfitWallet').textContent = 'ดาวสะสม ★ ' + balance;
     $('outfitStatus').textContent = wearing ? 'กำลังสวมใส่' : owned ? 'มีชุดนี้แล้ว' :
@@ -1194,6 +1201,7 @@
   document.addEventListener('visibilitychange', resetIdle);
   window.addEventListener('gamebackground', resetIdle);
   window.addEventListener('gamebackground', store);
+  window.addEventListener('gamebackground', stopCelebration);
   document.addEventListener('pointerdown', e => { if ($('overlay').hidden && tut && tut.step !== 1 && e.target !== canvas) tutorialNext(); });
 
   // ---------- layout & input ----------
@@ -1644,7 +1652,10 @@
       }
       if (arrival.age >= arrival.end) finishArrival();
     }
-    if (!document.hidden) drawSalutes(dt);
+    if (!document.hidden) {
+      drawSalutes(dt);
+      if (!$('overlay').hidden) victorySkit.update(now);
+    }
     if (!document.hidden) { updateSpray(dt); updateSparks(dt); }
     updateIdle(dt);
     draw(now / 1000);
