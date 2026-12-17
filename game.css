@@ -257,3 +257,6 @@ button[hidden]{display:none!important}
 #inviteTerms{line-height:1.35}
 .community{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:8px 0}
 .community a{color:#075954;text-decoration:underline}
+
+#channelQuest:not([hidden]){display:grid;justify-items:stretch;gap:6px;border-top:1px solid #c3bca6;padding-top:8px}
+#channelJoin:not([hidden]){display:block;text-decoration:none}

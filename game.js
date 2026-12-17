@@ -1252,6 +1252,39 @@
   }, true);
   window.addEventListener('gamebackground', stopCelebration);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopCelebration(); });
+  let channelRequest = 0;
+  async function updateChannelQuest(claim) {
+    const sequence = ++channelRequest;
+    const panel = $('channelQuest'), join = $('channelJoin'), button = $('channelClaim'), message = $('channelMessage');
+    button.disabled = true;
+    if (!claim) { panel.hidden = true; join.hidden = button.hidden = true; }
+    else message.textContent = t('กำลังตรวจสมาชิก…','Checking membership…');
+    try {
+      const reward = await account.channelReward(claim);
+      if (sequence !== channelRequest || $('walletExtras').hidden || $('overlay').hidden) return;
+      panel.hidden = reward.status === 'unavailable';
+      $('botHelp').hidden = panel.hidden;
+      $('botHelp').textContent = t('ถามบอตช่วยเล่น','Ask the support bot');
+      if (panel.hidden) return;
+      $('dlgTitle').textContent = $('points').textContent + ' POTD';
+      const claimed = reward.status === 'claimed';
+      join.hidden = button.hidden = claimed;
+      if (reward.link) {
+        join.href = reward.link;
+        join.onclick = e => { e.preventDefault(); window.Telegram.WebApp.openTelegramLink(reward.link); };
+      }
+      join.textContent = t('เข้าช่อง Pot Duck Community','Join Pot Duck Community');
+      button.textContent = t('ตรวจสมาชิกและรับรางวัล','Check membership & claim');
+      message.textContent = claimed ? t('รับ 20,000 POTD แล้ว','20,000 POTD claimed')
+        : reward.status === 'not_member' ? t('ยังไม่พบสมาชิก กรุณาเข้าช่องแล้วกดตรวจอีกครั้ง','Join the channel, then check again.')
+        : t('รับได้ครั้งเดียวต่อบัญชี','One reward per account');
+    } catch {
+      if (sequence === channelRequest && claim) message.textContent = t('ตรวจไม่สำเร็จ กรุณาลองใหม่','Could not verify. Please retry.');
+    } finally {
+      if (sequence === channelRequest) button.disabled = false;
+    }
+  }
+  $('channelClaim').onclick = () => updateChannelQuest(true);
   $('potdBalance').onclick = () => {
     if (!$('overlay').hidden || !$('ad').hidden) return;
     const balance = $('points').textContent + ' POTD';
@@ -1261,6 +1294,8 @@
     dialog(balance, null, details, t('กลับไปเล่น','Back to game'), () => $('potdBalance').focus());
     $('dlgSound').hidden = true;
     $('walletExtras').hidden = false;
+    $('channelQuest').hidden = true;
+    if (account) updateChannelQuest(false);
     $('invitePanel').hidden = !account?.inviteCode;
     if (account?.inviteCode) {
       $('inviteTotal').textContent = '';

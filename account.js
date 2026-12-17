@@ -22,7 +22,7 @@
       else localStorage.removeItem(pendingKey);
     } catch {}
   }
-  async function call(data) {
+  async function request(data) {
     const res = await fetch(endpoint, {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({...data,auth}),signal:AbortSignal.timeout(14000)});
     if (!res.ok) {
@@ -30,7 +30,10 @@
       throw Error(failedAuth ? tr('เปิดเกมใหม่จาก Telegram','Reopen the game in Telegram') :
         tr('ยังไม่บันทึก · กำลังลองอีกครั้ง','Save pending · retrying'));
     }
-    const out = await res.json();
+    return res.json();
+  }
+  async function call(data) {
+    const out = await request(data);
     if (!Number.isSafeInteger(out.level) || !Number.isSafeInteger(out.points) || !Array.isArray(out.moves))
       throw Error(tr('เชื่อมต่ออีกครั้ง','Reconnect to sync'));
     if (out.inviteCode) inviteCode = out.inviteCode;
@@ -107,5 +110,16 @@
     }
     return latest;
   }
-  window.PotDuckAccount = {storageKey, referralSummary, get inviteCode() {return inviteCode;}, load, record, flush, refresh, beginAd, get state() {return state;}};
+  async function channelReward(claim) {
+    if (claim) await flush();
+    const result = await request({action:claim ? 'claimChannel' : 'channelStatus'});
+    if (!['unavailable','available','not_member','claimed'].includes(result.status) ||
+        !Number.isSafeInteger(result.points)) throw Error('Invalid reward response');
+    if (state) {
+      state.points = Math.max(state.points,result.points);
+      document.getElementById('points').textContent = state.points.toLocaleString(document.documentElement.lang);
+    }
+    return result;
+  }
+  window.PotDuckAccount = {storageKey, channelReward, referralSummary, get inviteCode() {return inviteCode;}, load, record, flush, refresh, beginAd, get state() {return state;}};
 })();
