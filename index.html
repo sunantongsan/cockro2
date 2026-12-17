@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#3fa7c9"><script defer src="https://telegram.org/js/telegram-web-app.js"></script><title>Pot Duck เป็ดหัวหม้อ</title><link rel="stylesheet" href="game.css"></head><body class="atWelcome">
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#3fa7c9"><script defer src="https://telegram.org/js/telegram-web-app.js"></script><title>Pot Duck เป็ดหัวหม้อ</title><meta property="og:title" content="Pot Duck · Play to earn POTD"><meta property="og:description" content="Earn 2,000 in-game POTD for each new level you clear. TON withdrawals are not open yet."><meta property="og:image" content="https://pot-duck-telegram.vercel.app/potd-cover.jpg"><link rel="stylesheet" href="game.css"></head><body class="atWelcome">
 <div id="welcome" aria-labelledby="welcomeName">
   <h1 id="welcomeName"><span lang="en">Pot Duck</span> เป็ดหัวหม้อ</h1>
   <button id="language" type="button" aria-label="Language">English / ไทย</button>
-  <div class="welcome-actions"><button id="enterNest" type="button">เริ่มเล่น</button>
+  <div class="welcome-actions"><div class="reward-intro"><strong id="earnTitle">เล่นเพื่อรับ POTD</strong><small id="earnStatus">รางวัลในเกม · รอเปิดถอนบน TON</small></div><button id="enterNest" type="button">เริ่มเล่น</button>
     <a id="telegramLink" href="https://t.me/PotDuckGameBot?startapp">เล่นใน Telegram</a></div>
 </div>
 <header>
   <button id="menu" class="round" aria-label="เมนู">☰</button>
   <div class="title">ด่าน <b id="level">1</b></div>
-  <div class="count"><span id="pointsCaption">คะแนนทดสอบ</span><b id="points">0</b></div>
+  <button type="button" id="potdBalance" class="count" aria-haspopup="dialog"><img class="potd-coin" src="potd-coin.webp" width="32" height="32" alt=""><span id="pointsCaption">POTD ทดลอง</span><b id="points">0</b></button>
   <div class="status-row">
     <span id="hearts" role="img" aria-live="polite"></span>
     <span id="starsNow" role="img"></span>

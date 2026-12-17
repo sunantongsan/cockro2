@@ -23,7 +23,9 @@
     byId('enterNest').textContent = 'Play';
     document.querySelector('.title').firstChild.textContent = 'Level ';
     byId('tip').textContent = 'Tap a duck with a clear path.';
-    byId('pointsCaption').textContent = 'Test points';
+    byId('pointsCaption').textContent = 'Demo POTD';
+    byId('earnTitle').textContent = 'Play to earn POTD';
+    byId('earnStatus').textContent = 'In-game rewards · TON withdrawals not open yet';
     byId('menu').setAttribute('aria-label','Menu');
     byId('restart').setAttribute('aria-label','Restart this level');
     byId('board').setAttribute('aria-label','Duck pen');
@@ -41,7 +43,7 @@
     const app = window.Telegram?.WebApp;
     if (!app?.initData) return;
     launchLink.textContent = thai ? 'แชร์เกมให้เพื่อน' : 'Share game';
-    launchLink.href = 'https://t.me/share/url?' + new URLSearchParams({url:gameURL,text:thai ? 'มาเล่น Pot Duck เป็ดหัวหม้อด้วยกัน' : 'Play Pot Duck with me!'});
+    launchLink.href = 'https://t.me/share/url?' + new URLSearchParams({url:gameURL,text:thai ? 'เล่น Pot Duck รับ 2,000 POTD ในเกมต่อด่านใหม่ · รอเปิดถอนบน TON' : 'Play Pot Duck and earn 2,000 in-game POTD per new level. TON withdrawals are not open yet.'});
     launchLink.onclick = e => { e.preventDefault(); app.openTelegramLink(launchLink.href); };
     app.ready();
     app.expand();

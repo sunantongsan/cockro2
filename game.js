@@ -1012,7 +1012,7 @@
         await account.flush();
         if (!account.state || account.state.level !== level + 1) throw Error();
       } catch {
-        dialog(t('รอบันทึกคะแนน', 'Score pending'), null,
+        dialog(t('รอบันทึก POTD', 'Saving POTD'), null,
           t('เมื่อเชื่อมต่อแล้ว ให้ลองบันทึกอีกครั้ง', 'Reconnect and retry to save your clear.'),
           t('ลองอีกครั้ง','Retry'), win);
         return;
@@ -1023,7 +1023,7 @@
     // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
     delete save.nest; save.level = level + 1; save.adDue = true; store(); hud();
     if (adAfter(level)) window.PotDuckAds?.prepareBreak?.();
-    dialog(t('ผ่านด่าน ', "Level cleared · ") + level, s, account ? t('+2,000 คะแนน', '+2,000 points') : firstClear ? t('+2,000 คะแนนทดสอบ', '+2,000 test points') : t('ด่านนี้รับคะแนนแล้ว', 'Points already earned'), t('ด่านต่อไป', "Next level"), () => adThen(() => start(save.level), adAfter(level)), true);
+    dialog(t('ผ่านด่าน ', "Level cleared · ") + level, s, account ? '+2,000 POTD' : firstClear ? t('+2,000 POTD ทดลอง', '+2,000 demo POTD') : t('ด่านนี้รับ POTD แล้ว', 'POTD already earned for this level'), t('ด่านต่อไป', "Next level"), () => adThen(() => start(save.level), adAfter(level)), true);
     celebrate();
   }
 
@@ -1251,6 +1251,16 @@
   }, true);
   window.addEventListener('gamebackground', stopCelebration);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopCelebration(); });
+  $('potdBalance').onclick = () => {
+    if (!$('overlay').hidden || !$('ad').hidden) return;
+    const balance = $('points').textContent + ' POTD';
+    const details = account
+      ? t('ยอดรางวัลในเกมของคุณ · รอเปิดถอนบน TON', 'Your in-game rewards · TON withdrawals are not open yet.')
+      : t('ยอดทดลอง · เปิดใน Telegram เพื่อรับ POTD ในเกม', 'Demo balance · Play in Telegram to earn in-game POTD.');
+    dialog(balance, null, details, t('กลับไปเล่น','Back to game'), () => $('potdBalance').focus());
+    $('dlgSound').hidden = true;
+    $('dlgMain').focus();
+  };
   $('menu').onclick = menu;
   $('restart').onclick = () => { if (board && $('overlay').hidden) start(board.level); };
   document.addEventListener('pointerdown', resetIdle, true);
@@ -1729,7 +1739,7 @@
       save.nest = state.moves.length ? replayPotDuck(R,state.level,state.moves).nest : null;
       if (state.level > 1 || state.moves.length) save.tutorial = true;
       store();
-      $('pointsCaption').textContent = t('คะแนน','Points');
+      $('pointsCaption').textContent = 'POTD';
       button.textContent = state.level > 1 || save.nest ? t('เล่นต่อ · ด่าน ','Continue · Level ') + state.level : t('เริ่มเล่น','Play');
       button.onclick = enterGame;
       if (sessionStorage.getItem('potduck.break.return') === '1') {
