@@ -89,5 +89,13 @@
     flush().catch(()=>{});
   }
   window.addEventListener('online',()=>flush().catch(()=>{}));
-  window.PotDuckAccount = {storageKey, load, record, flush, get state() {return state;}};
+  async function refresh() {
+    await flush();
+    state = await call({action:'load'}); reflect(); return state;
+  }
+  async function beginAd() {
+    state = await call({action:'beginAd',revision:state.revision});
+    reflect(); return state;
+  }
+  window.PotDuckAccount = {storageKey, load, record, flush, refresh, beginAd, get state() {return state;}};
 })();

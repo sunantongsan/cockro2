@@ -907,6 +907,11 @@
       showLoss(status === 1 ? t('ดูวิดีโอจนจบเพื่อรับหัวใจ', "Finish the video to collect hearts.") : t('วิดีโอยังไม่พร้อม ลองอีกครั้งหรือเริ่มด่านใหม่', "Video unavailable. Try again or restart."));
       return;
     }
+    if (account) {
+      const current = account.state;
+      if (current?.level !== board.level || current.moves.at(-1) !== -1) { location.reload(); return; }
+      moves = current.moves.slice();
+    }
     hearts = 2; hud(); checkpoint(); $('overlay').hidden = true; syncMusic();
   };
 
@@ -1031,6 +1036,10 @@
   async function adThen(next, withAd = true) {
     const ads = window.PotDuckAds;
     const go = () => { $('ad').hidden = true; delete save.adDue; store(); next(); };
+    if (ads?.betweenLevels && withAd) {
+      delete save.adDue; store();
+      ads.betweenLevels(); return;
+    }
     if (!ads || !ads.showInterstitial) { go(); return; }
     if (!online()) { offlineGate(next, withAd); return; }
     if (!withAd) { go(); return; }
@@ -1165,7 +1174,7 @@
       shop.append(card);
     });
     const left = videosLeft(), video = $('starVideo');
-    video.hidden = !window.PotDuckAds?.showRewarded; video.disabled = left <= 0;
+    video.hidden = !!account || !window.PotDuckAds?.showRewarded; video.disabled = left <= 0;
     video.textContent = left > 0 ? t('🎬 ดูวิดีโอ +', "🎬 Watch video +") + VIDEO_STARS + t(' ★ (เหลือ ', " ★ (") + left + t(' ครั้งวันนี้)', " left today)") : t('วันนี้ดูวิดีโอครบแล้ว พรุ่งนี้มาใหม่นะ', "Daily limit reached. Come back tomorrow.");
   }
   $('shopBtn').onclick = () => openShop();
@@ -1701,6 +1710,10 @@
       $('pointsCaption').textContent = t('คะแนน','Points');
       button.textContent = state.level > 1 || save.nest ? t('เล่นต่อ · ด่าน ','Continue · Level ') + state.level : t('เริ่มเล่น','Play');
       button.onclick = enterGame;
+      if (sessionStorage.getItem('potduck.break.return') === '1') {
+        sessionStorage.removeItem('potduck.break.return');
+        enterGame();
+      }
     } catch (e) {
       button.textContent = t('โหลดไม่สำเร็จ · ลองอีกครั้ง','Could not load · Retry');
       button.title = e.message;
