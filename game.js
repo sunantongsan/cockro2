@@ -1263,7 +1263,8 @@
       const reward = await account.channelReward(claim);
       if (sequence !== channelRequest || $('walletExtras').hidden || $('overlay').hidden) return;
       panel.hidden = reward.status === 'unavailable';
-      $('botHelp').hidden = panel.hidden;
+      $('botHelp').hidden = !reward.supportReady;
+      $('botHelp').onclick = e => { e.preventDefault(); window.Telegram.WebApp.openTelegramLink($('botHelp').href); };
       $('botHelp').textContent = t('ถามบอตช่วยเล่น','Ask the support bot');
       if (panel.hidden) return;
       $('dlgTitle').textContent = $('points').textContent + ' POTD';
