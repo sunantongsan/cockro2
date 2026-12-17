@@ -842,7 +842,6 @@
   }
   function hud() {
     $('points').textContent = (account ? account.state?.points || 0 : Object.keys(save.stars).length * pointsPerLevel).toLocaleString(document.documentElement.lang);
-    $('left').textContent = R.ducklingsLeft(board);
     setMeter($('hearts'), hearts, t('หัวใจ', "Hearts"), '♥');
     setMeter($('starsNow'), R.stars(bumps), t('ดาว', "Stars"), '★');
   }
@@ -878,11 +877,30 @@
     if (hearts === 0) showLoss();
   }
 
+  let lossGuardTimer = 0;
+  function unlockLossChoices() {
+    if (!lossGuardTimer) return;
+    clearTimeout(lossGuardTimer);
+    lossGuardTimer = 0;
+    $('overlay').classList.remove('loss-guard');
+    $('dlgMain').disabled = $('reward').disabled = false;
+  }
+  function guardLossChoices() {
+    clearTimeout(lossGuardTimer);
+    $('overlay').classList.add('loss-guard');
+    $('dlgMain').disabled = $('reward').disabled = true;
+    lossGuardTimer = setTimeout(unlockLossChoices, 850);
+  }
+  for (const event of ['pointerdown','pointerup','pointercancel']) {
+    document.addEventListener(event, () => { if (lossGuardTimer) guardLossChoices(); }, true);
+  }
+
   function showLoss(message = t('เริ่มด่านนี้ใหม่ได้เลย', "Try this level again.")) {
     dialog(t('หัวใจหมด', "Out of hearts"), null, message, t('เริ่มด่านนี้ใหม่', "Restart level"), () => start(board.level));
     $('dlgSound').hidden = true;
     $('reward').hidden = !window.PotDuckAds?.showRewarded; $('reward').disabled = false;
     $('reward').textContent = t('ดูวิดีโอ  +2 ♥', "Watch video for +2 ♥");
+    guardLossChoices();
   }
 
   $('reward').onclick = () => {
@@ -1037,9 +1055,11 @@
   async function adThen(next, withAd = true) {
     const ads = window.PotDuckAds;
     const go = () => { $('ad').hidden = true; delete save.adDue; store(); next(); };
-    if (ads?.betweenLevels && withAd) {
-      delete save.adDue; store();
-      ads.betweenLevels(); return;
+    if (ads?.showLevelBreak && withAd) {
+      $('ad').hidden = false; syncMusic();
+      try { await ads.showLevelBreak(); }
+      catch { /* No inventory or a network error should still lead into the level. */ }
+      go(); return;
     }
     if (!ads || !ads.showInterstitial) { go(); return; }
     if (!online()) { offlineGate(next, withAd); return; }
@@ -1058,6 +1078,7 @@
   let onMain = null;
   const victorySkit = createVictorySkit($('wai'), $('waiSkit'));
   function dialog(title, starCount, body, mainText, action, bowing) {
+    unlockLossChoices();
     $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
     $('shop').hidden = true; $('shopBtn').hidden = true; $('starVideo').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);

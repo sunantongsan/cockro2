@@ -22,7 +22,6 @@
     byId('welcomeName').lastChild.textContent = '';
     byId('enterNest').textContent = 'Play';
     document.querySelector('.title').firstChild.textContent = 'Level ';
-    document.querySelector('.count span:nth-child(2)').textContent = 'Ducklings';
     byId('tip').textContent = 'Tap a duck with a clear path.';
     byId('pointsCaption').textContent = 'Test points';
     byId('menu').setAttribute('aria-label','Menu');
