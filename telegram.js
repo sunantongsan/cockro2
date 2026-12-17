@@ -7,6 +7,9 @@
   window.potDuckText = (th, en) => thai ? th : en;
 
   const byId = id => document.getElementById(id);
+  const launchLink = byId('telegramLink');
+  const gameURL = launchLink.href;
+  launchLink.textContent = thai ? 'เล่นใน Telegram' : 'Play in Telegram';
   const language = byId('language');
   language.textContent = thai ? 'English' : 'ไทย';
   language.onclick = () => {
@@ -38,6 +41,9 @@
   function initTelegram() {
     const app = window.Telegram?.WebApp;
     if (!app?.initData) return;
+    launchLink.textContent = thai ? 'แชร์เกมให้เพื่อน' : 'Share game';
+    launchLink.href = 'https://t.me/share/url?' + new URLSearchParams({url:gameURL,text:thai ? 'มาเล่น Pot Duck เป็ดหัวหม้อด้วยกัน' : 'Play Pot Duck with me!'});
+    launchLink.onclick = e => { e.preventDefault(); app.openTelegramLink(launchLink.href); };
     app.ready();
     app.expand();
     if (app.isVersionAtLeast('6.1')) app.setBackgroundColor('#3fa7c9');

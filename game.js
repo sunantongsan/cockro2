@@ -1004,6 +1004,7 @@
     save.stars[level] = Math.max(save.stars[level] || 0, s);
     // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
     delete save.nest; save.level = level + 1; save.adDue = true; store(); hud();
+    if (adAfter(level)) window.PotDuckAds?.prepareBreak?.();
     dialog(t('ผ่านด่าน ', "Level cleared · ") + level, s, account ? t('+2,000 คะแนน', '+2,000 points') : firstClear ? t('+2,000 คะแนนทดสอบ', '+2,000 test points') : t('ด่านนี้รับคะแนนแล้ว', 'Points already earned'), t('ด่านต่อไป', "Next level"), () => adThen(() => start(save.level), adAfter(level)), true);
     celebrate();
   }
@@ -1032,7 +1033,7 @@
     });
   }
   // Levels 1-3 run without ads. The internet check still applies to every level.
-  const adAfter = level => level >= 4;
+  const adAfter = clearedLevel => clearedLevel >= 3;
   async function adThen(next, withAd = true) {
     const ads = window.PotDuckAds;
     const go = () => { $('ad').hidden = true; delete save.adDue; store(); next(); };

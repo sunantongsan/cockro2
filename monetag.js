@@ -24,7 +24,7 @@
     }
     return loading;
   }
-  const inBreak = location.pathname.endsWith('/between.html');
+  const inBreak = /^\/between(?:\.html)?\/?$/.test(location.pathname);
   if (inBreak) {
     window.startBreakAd = async () => {
       const show = await sdk();
@@ -59,6 +59,15 @@
         }
       } catch { /* The account can still restore a confirmed postback on reopen. */ }
       finally { window.__potduckRewardDone(request,outcome); }
+    },
+    prepareBreak() {
+      if (document.getElementById('ad-script-preload')) return;
+      const link = document.createElement('link');
+      link.id = 'ad-script-preload';
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = 'https://libtl.com/sdk.js';
+      document.head.append(link);
     },
     betweenLevels() {
       try { sessionStorage.setItem('potduck.break.return','1'); } catch {}
