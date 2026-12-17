@@ -251,3 +251,9 @@ button[hidden]{display:none!important}
 .reward-intro{display:grid;gap:2px;padding:5px 14px;border-radius:12px;background:#093e35ed;color:#fff7dd}
 .reward-intro strong{color:#ffdf85;font-size:clamp(17px,5vw,22px)}
 .reward-intro small{font-size:13px}
+
+#walletExtras:not([hidden]),#invitePanel:not([hidden]){display:grid;gap:8px}
+#walletInvite:not([hidden]){display:block;background:#ffe19a;color:#513610;font-weight:750;text-decoration:none}
+#inviteTerms{line-height:1.35}
+.community{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:8px 0}
+.community a{color:#075954;text-decoration:underline}

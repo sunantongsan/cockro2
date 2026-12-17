@@ -1079,6 +1079,7 @@
   const victorySkit = createVictorySkit($('wai'), $('waiSkit'));
   function dialog(title, starCount, body, mainText, action, bowing) {
     unlockLossChoices();
+    $('walletExtras').hidden = true;
     $('reward').hidden = true; $('rules').hidden = true; $('credits').hidden = true;
     $('shop').hidden = true; $('shopBtn').hidden = true; $('starVideo').hidden = true;
     $('overlay').classList.toggle('victory', !!bowing);
@@ -1259,6 +1260,16 @@
       : t('ยอดทดลอง · เปิดใน Telegram เพื่อรับ POTD ในเกม', 'Demo balance · Play in Telegram to earn in-game POTD.');
     dialog(balance, null, details, t('กลับไปเล่น','Back to game'), () => $('potdBalance').focus());
     $('dlgSound').hidden = true;
+    $('walletExtras').hidden = false;
+    $('invitePanel').hidden = !account?.inviteCode;
+    if (account?.inviteCode) {
+      $('inviteTotal').textContent = '';
+      account.referralSummary().then(summary => {
+        if ($('walletExtras').hidden || $('overlay').hidden) return;
+        $('dlgTitle').textContent = $('points').textContent + ' POTD';
+        $('inviteTotal').textContent = t('เพื่อนที่ผ่านด่านแรก: ', 'Friends who cleared Level 1: ') + summary.invited;
+      }).catch(() => {});
+    }
     $('dlgMain').focus();
   };
   $('menu').onclick = menu;
@@ -1740,6 +1751,7 @@
       if (state.level > 1 || state.moves.length) save.tutorial = true;
       store();
       $('pointsCaption').textContent = 'POTD';
+      window.potDuckInvite(account.inviteCode);
       button.textContent = state.level > 1 || save.nest ? t('เล่นต่อ · ด่าน ','Continue · Level ') + state.level : t('เริ่มเล่น','Play');
       button.onclick = enterGame;
       if (sessionStorage.getItem('potduck.break.return') === '1') {

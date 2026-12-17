@@ -24,6 +24,7 @@
     document.querySelector('.title').firstChild.textContent = 'Level ';
     byId('tip').textContent = 'Tap a duck with a clear path.';
     byId('pointsCaption').textContent = 'Demo POTD';
+    byId('inviteTerms').textContent = 'Earn 20,000 POTD when a new friend joins through your link and clears Level 1.';
     byId('earnTitle').textContent = 'Play to earn POTD';
     byId('earnStatus').textContent = 'In-game rewards · TON withdrawals not open yet';
     byId('menu').setAttribute('aria-label','Menu');
@@ -39,6 +40,20 @@
     document.querySelector('#ad small').textContent = 'Opening ad…';
   }
 
+  window.potDuckInvite = code => {
+    const app = window.Telegram?.WebApp;
+    if (!app?.initData || !/^[0-9a-f-]{36}$/i.test(code)) return;
+    const url = new URL(gameURL);
+    url.searchParams.set('startapp','ref_' + code);
+    const share = 'https://t.me/share/url?' + new URLSearchParams({url:url.href,
+      text:thai ? 'มาเล่น Pot Duck กับฉัน 🦆' : 'Play Pot Duck with me 🦆'});
+    for (const link of [launchLink, byId('walletInvite')]) {
+      link.href = share;
+      link.hidden = false;
+      link.textContent = thai ? 'ชวนเพื่อน · 20,000 POTD' : 'Invite a friend · 20,000 POTD';
+      link.onclick = e => { e.preventDefault(); app.openTelegramLink(share); };
+    }
+  };
   function initTelegram() {
     const app = window.Telegram?.WebApp;
     if (!app?.initData) return;

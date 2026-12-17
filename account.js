@@ -12,6 +12,7 @@
   })();
   const storageKey = 'potduck.telegram.account.' + localId;
   const pendingKey = storageKey + '.pending';
+  let inviteCode;
   let state, pending, sending, retry, failedAuth = false;
   const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   const status = msg => { document.getElementById('syncState').textContent = msg; };
@@ -32,6 +33,7 @@
     const out = await res.json();
     if (!Number.isSafeInteger(out.level) || !Number.isSafeInteger(out.points) || !Array.isArray(out.moves))
       throw Error(tr('เชื่อมต่ออีกครั้ง','Reconnect to sync'));
+    if (out.inviteCode) inviteCode = out.inviteCode;
     return out;
   }
   function reflect() {
@@ -97,5 +99,13 @@
     state = await call({action:'beginAd',revision:state.revision});
     reflect(); return state;
   }
-  window.PotDuckAccount = {storageKey, load, record, flush, refresh, beginAd, get state() {return state;}};
+  async function referralSummary() {
+    const latest = await call({action:'load'});
+    if (state && latest.revision === state.revision) {
+      state.points = Math.max(state.points,latest.points);
+      document.getElementById('points').textContent = state.points.toLocaleString(document.documentElement.lang);
+    }
+    return latest;
+  }
+  window.PotDuckAccount = {storageKey, referralSummary, get inviteCode() {return inviteCode;}, load, record, flush, refresh, beginAd, get state() {return state;}};
 })();
