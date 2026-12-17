@@ -1263,9 +1263,13 @@
       const reward = await account.channelReward(claim);
       if (sequence !== channelRequest || $('walletExtras').hidden || $('overlay').hidden) return;
       panel.hidden = reward.status === 'unavailable';
-      $('botHelp').hidden = !reward.supportReady;
+      if (!claim) {
+        $('botHelp').hidden = !reward.discussionLink;
+        if (reward.discussionLink) $('botHelp').href = reward.discussionLink;
+        else $('botHelp').removeAttribute('href');
+      }
       $('botHelp').onclick = e => { e.preventDefault(); window.Telegram.WebApp.openTelegramLink($('botHelp').href); };
-      $('botHelp').textContent = t('ถามบอตช่วยเล่น','Ask the support bot');
+      $('botHelp').textContent = t('ถามในกลุ่ม Pot Duck','Ask in the Pot Duck group');
       if (panel.hidden) return;
       $('dlgTitle').textContent = $('points').textContent + ' POTD';
       const claimed = reward.status === 'claimed';
