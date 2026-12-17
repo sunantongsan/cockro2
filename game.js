@@ -2,7 +2,9 @@
   const R = window.DuckRules;
   const $ = id => document.getElementById(id);
   const canvas = $('board'), ctx = canvas.getContext('2d');
-  const KEY = 'potduck.v1';
+  const t = window.potDuckText;
+  const KEY = 'potduck.telegram.preview.v1';
+  const pointsPerLevel = 2000;
   const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
   const spriteSize = 256;
 
@@ -53,20 +55,20 @@
   const boardDpr = () => Math.min(window.devicePixelRatio || 1, 2);
   // Pot shop skins: one row per skin in pots.webp, same three poses as ducks.webp.
   const POTS = [
-    ['silver', 'หม้อเงิน', 0], ['copper', 'หม้อทองแดง', 10], ['clay', 'หม้อดินเผา', 20],
-    ['gold', 'หม้อทอง', 40], ['jade', 'หม้อหยก', 60], ['sakura', 'หม้อซากุระ', 80], ['royal', 'หม้อราชา', 150],
+    ['silver', t('หม้อเงิน', "Silver Pot"), 0], ['copper', t('หม้อทองแดง', "Copper Pot"), 10], ['clay', t('หม้อดินเผา', "Clay Pot"), 20],
+    ['gold', t('หม้อทอง', "Golden Pot"), 40], ['jade', t('หม้อหยก', "Jade Pot"), 60], ['sakura', t('หม้อซากุระ', "Cherry Blossom Pot"), 80], ['royal', t('หม้อราชา', "Royal Pot"), 150],
   ];
   const potSprites = new Image();
   potSprites.src = 'pots.webp';
   // The five rows of outfits-board.webp follow this order.
   const OUTFITS = [
-    { id: 'sailor', name: 'กะลาสีเรือน้อย', price: 6 },
-    { id: 'chef', name: 'เชฟขนมหวาน', price: 15 },
-    { id: 'pilot', name: 'นักบินผ้าพันคอฟ้า', price: 30 },
-    { id: 'wizard', name: 'จอมเวทดวงดาว', price: 60 },
-    { id: 'monarch', name: 'ราชันชุดทอง', price: 100 },
+    { id: 'sailor', name: t('กะลาสีเรือน้อย', "Little Sailor"), price: 6 },
+    { id: 'chef', name: t('เชฟขนมหวาน', "Pastry Chef"), price: 15 },
+    { id: 'pilot', name: t('นักบินผ้าพันคอฟ้า', "Blue Scarf Pilot"), price: 30 },
+    { id: 'wizard', name: t('จอมเวทดวงดาว', "Star Wizard"), price: 60 },
+    { id: 'monarch', name: t('ราชันชุดทอง', "Golden Monarch"), price: 100 },
   ];
-  const plain = { id: 'plain', name: 'ชุดดั้งเดิม', price: 0 };
+  const plain = { id: 'plain', name: t('ชุดดั้งเดิม', "Classic"), price: 0 };
   const outfitSprites = new Image();
   outfitSprites.src = 'outfits-board.webp';
 
@@ -747,7 +749,7 @@
     leaving = []; effects = []; drops = []; foam = []; sparks = []; resetIdle(); done = false;
     $('level').textContent = level;
     document.body.dataset.pond = ponds[Math.floor((level - 1) / 3) % ponds.length];
-    $('tip').textContent = board.locks?.length ? 'พาเป็ดที่มีกุญแจออก เพื่อเปิดประตูรูปเดียวกัน' : board.gates ? 'ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน' : 'แตะลูกเป็ดให้เดินไปทางที่หันหน้า';
+    $('tip').textContent = board.locks?.length ? t('พาเป็ดที่มีกุญแจออก เพื่อเปิดประตูรูปเดียวกัน', "Free the key duck to open the matching gate.") : board.gates ? t('ปล่อยเป็ดผ่านช่องลูกศร · เคลียร์ตัวที่ขวางก่อน', "Guide the ducks through the arrows. Clear the path first.") : t('แตะลูกเป็ดให้เดินไปทางที่หันหน้า', "Tap a duckling to send it the way it faces.");
     $('tip').style.opacity = level <= 5 || board.locks?.some(gate => board.grid[gate.y][gate.x]) ? 1 : 0;
     tut = null;
     if (level === 1 && !save.tutorial) { const f = R.freeDuck(board); tut = { step: 1, x: f[0], y: f[1] }; }
@@ -759,9 +761,9 @@
 
   // ---------- special ducks ----------
   const NEW_DUCKS = [
-    ['sleepy', 'เป็ดขี้เซา 💤', 'เป็ดตัวที่มี Zz กำลังหลับอยู่\nแตะครั้งแรกเพื่อปลุก แล้วแตะอีกครั้งให้มันวิ่งออก\nการปลุกไม่เสียหัวใจ'],
-    ['stubborn', 'เป็ดดื้อ ↻', 'เป็ดที่มีลูกศรวงกลมสีส้ม จะหันขวาก่อน 1 ครั้งแล้วค่อยวิ่ง\nดูลูกศรให้ดี มันไม่ได้วิ่งไปทางที่หันหน้าอยู่!'],
-    ['egg', 'ไข่เป็ด 🥚', 'ไข่จะขวางทางเหมือนเป็ด\nพาเป็ดที่อยู่รอบไข่ทั้ง 4 ทิศออกให้หมด ไข่จะฟักเป็นลูกเป็ด'],
+    ['sleepy', t('เป็ดขี้เซา 💤', "Sleepy duck 💤"), t('เป็ดตัวที่มี Zz กำลังหลับอยู่\nแตะครั้งแรกเพื่อปลุก แล้วแตะอีกครั้งให้มันวิ่งออก\nการปลุกไม่เสียหัวใจ', "Tap a sleeping duck once to wake it, then again to let it run. Waking it costs no hearts.")],
+    ['stubborn', t('เป็ดดื้อ ↻', "Stubborn duck ↻"), t('เป็ดที่มีลูกศรวงกลมสีส้ม จะหันขวาก่อน 1 ครั้งแล้วค่อยวิ่ง\nดูลูกศรให้ดี มันไม่ได้วิ่งไปทางที่หันหน้าอยู่!', "A duck with an orange arrow turns right once before running. Check its new direction!")],
+    ['egg', t('ไข่เป็ด 🥚', "Duck egg 🥚"), t('ไข่จะขวางทางเหมือนเป็ด\nพาเป็ดที่อยู่รอบไข่ทั้ง 4 ทิศออกให้หมด ไข่จะฟักเป็นลูกเป็ด', "Eggs block the path. Clear the four neighboring spaces to hatch a duckling.")],
   ];
   function introduceNewDucks() {
     save.seen = save.seen || [];
@@ -775,7 +777,7 @@
     const show = i => {
       if (i >= fresh.length) return;
       const [, title, body] = fresh[i];
-      dialog('เป็ดแบบใหม่! ' + title, null, body, 'เข้าใจแล้ว', () => show(i + 1));
+      dialog(t('เป็ดแบบใหม่! ', "Meet the ") + title, null, body, t('เข้าใจแล้ว', "Got it"), () => show(i + 1));
       $('dlgSound').hidden = true;
     };
     show(0);
@@ -791,7 +793,7 @@
         drops.push({x: x + .5, y: y + .5, z: .15, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .75,
           vz: 1.8 + Math.random() * 1.6, r: .03 + Math.random() * .03, age: 0, shell: true});
       }
-      say(x, y, 'ฟักแล้ว!');
+      say(x, y, t('ฟักแล้ว!', "Hatched!"));
       sample('quack1', .4, 1.45);
     }));
   }
@@ -807,9 +809,9 @@
 
   // ---------- tutorial: dark screen, a spotlight and a pointing hand ----------
   const COACH = {
-    1: 'แตะลูกเป็ดตัวนี้ 👆<small>ลูกเป็ดจะเดินออกไปทางที่หันหน้า</small>',
-    2: 'ตัวนี้มีเพื่อนขวางทางอยู่ แตะแล้วจะชน<small>ต้องพาตัวที่ขวางออกก่อน · แตะที่ไหนก็ได้เพื่อไปต่อ</small>',
-    3: 'เป็ดหัวหม้อจะออกเป็นตัวสุดท้าย<small>พาลูก ๆ ออกให้หมดนะ · แตะเพื่อเริ่มเล่น</small>',
+    1: t('แตะลูกเป็ดตัวนี้ 👆<small>ลูกเป็ดจะเดินออกไปทางที่หันหน้า</small>', "Tap this duckling 👆<small>It runs in the direction it faces.</small>"),
+    2: t('ตัวนี้มีเพื่อนขวางทางอยู่ แตะแล้วจะชน<small>ต้องพาตัวที่ขวางออกก่อน · แตะที่ไหนก็ได้เพื่อไปต่อ</small>', "This duckling is blocked.<small>Free the duck in front first. Tap anywhere to continue.</small>"),
+    3: t('เป็ดหัวหม้อจะออกเป็นตัวสุดท้าย<small>พาลูก ๆ ออกให้หมดนะ · แตะเพื่อเริ่มเล่น</small>', "Pot Duck leaves last.<small>Free all the ducklings first. Tap to play.</small>"),
   };
   function coach() {
     const el = $('coach');
@@ -833,13 +835,14 @@
     tut = null; save.tutorial = true; store(); coach();
   }
   function hud() {
+    $('points').textContent = (Object.keys(save.stars).length * pointsPerLevel).toLocaleString(document.documentElement.lang);
     $('left').textContent = R.ducklingsLeft(board);
-    setMeter($('hearts'), hearts, 'หัวใจ', '♥');
-    setMeter($('starsNow'), R.stars(bumps), 'ดาว', '★');
+    setMeter($('hearts'), hearts, t('หัวใจ', "Hearts"), '♥');
+    setMeter($('starsNow'), R.stars(bumps), t('ดาว', "Stars"), '★');
   }
 
   function setMeter(meter, value, name, glyph) {
-    meter.setAttribute('aria-label', name + ' ' + value + ' จาก 3');
+    meter.setAttribute('aria-label', name + ' ' + value + t(' จาก 3', " of 3"));
     if (!meter.childElementCount) {
       for (let i = 0; i < 3; i++) {
         const icon = document.createElement('span');
@@ -869,20 +872,20 @@
     if (hearts === 0) showLoss();
   }
 
-  function showLoss(message = 'เริ่มด่านเดิมใหม่ หรือรับ 2 หัวใจเพื่อเล่นต่อ') {
-    dialog('หัวใจหมด', null, message, 'เริ่มด่านนี้ใหม่', () => start(board.level));
+  function showLoss(message = t('เริ่มด่านนี้ใหม่ได้เลย', "Try this level again.")) {
+    dialog(t('หัวใจหมด', "Out of hearts"), null, message, t('เริ่มด่านนี้ใหม่', "Restart level"), () => start(board.level));
     $('dlgSound').hidden = true;
-    $('reward').hidden = false; $('reward').disabled = false;
-    $('reward').textContent = 'ดูวิดีโอ  +2 ♥';
+    $('reward').hidden = !window.PotDuckAds?.showRewarded; $('reward').disabled = false;
+    $('reward').textContent = t('ดูวิดีโอ  +2 ♥', "Watch video for +2 ♥");
   }
 
   $('reward').onclick = () => {
     if (hearts || pendingReward) return;
     const ads = window.PotDuckAds;
-    if (!ads || !ads.showRewarded) { showLoss('อัปเดตแอปเป็นรุ่น 0.7-test ขึ้นไปเพื่อดูวิดีโอ'); return; }
+    if (!ads || !ads.showRewarded) { showLoss(t('อัปเดตแอปเป็นรุ่น 0.7-test ขึ้นไปเพื่อดูวิดีโอ', "Video unavailable")); return; }
     rewardKind = 'hearts'; pendingReward = ++rewardRequest;
     $('reward').disabled = true; $('dlgMain').disabled = true;
-    $('dlgBody').textContent = 'กำลังเปิดวิดีโอ…';
+    $('dlgBody').textContent = t('กำลังเปิดวิดีโอ…', "Opening video…");
     try { ads.showRewarded(pendingReward); } catch (e) { window.__potduckRewardDone(pendingReward, 0); }
   };
 
@@ -891,11 +894,11 @@
     pendingReward = 0; $('dlgMain').disabled = false;
     if (rewardKind === 'stars') {
       if (status === 2) { save.bonus = (save.bonus || 0) + VIDEO_STARS; save.vidCount = (save.vidCount || 0) + 1; store(); }
-      openShop(status === 2 ? 'ได้ ★ ' + VIDEO_STARS + ' แล้ว! มี ★ ' + wallet() : status === 1 ? 'ดูวิดีโอจนจบเพื่อรับดาว' : 'วิดีโอยังไม่พร้อม ลองใหม่อีกครั้ง');
+      openShop(status === 2 ? t('ได้ ★ ', "Earned ★ ") + VIDEO_STARS + t(' แล้ว! มี ★ ', "! Balance ★ ") + wallet() : status === 1 ? t('ดูวิดีโอจนจบเพื่อรับดาว', "Finish the video to collect stars.") : t('วิดีโอยังไม่พร้อม ลองใหม่อีกครั้ง', "Video unavailable. Try again later."));
       return;
     }
     if (status !== 2) {
-      showLoss(status === 1 ? 'ดูวิดีโอจนจบเพื่อรับหัวใจ' : 'วิดีโอยังไม่พร้อม ลองอีกครั้งหรือเริ่มด่านใหม่');
+      showLoss(status === 1 ? t('ดูวิดีโอจนจบเพื่อรับหัวใจ', "Finish the video to collect hearts.") : t('วิดีโอยังไม่พร้อม ลองอีกครั้งหรือเริ่มด่านใหม่', "Video unavailable. Try again or restart."));
       return;
     }
     hearts = 2; hud(); checkpoint(); $('overlay').hidden = true; syncMusic();
@@ -916,15 +919,15 @@
     else if (navigator.vibrate) navigator.vibrate(24);
     effects.push({ kind: 'ripple', x, y, t: 0 });
     if (duck.mascot && R.ducklingsLeft(board) > 0) {
-      say(x, y, 'รอลูก ๆ ออกก่อนนะ'); effects.push({ kind: 'shake', x, y, t: 0 });
+      say(x, y, t('รอลูก ๆ ออกก่อนนะ', "Ducklings first!")); effects.push({ kind: 'shake', x, y, t: 0 });
       combo = 0; loseHeart(); return;
     }
     if (duck.egg) {
-      say(x, y, 'ยังไม่ฟัก'); effects.push({ kind: 'shake', x, y, t: 0 }); return;
+      say(x, y, t('ยังไม่ฟัก', "Still an egg!")); effects.push({ kind: 'shake', x, y, t: 0 }); return;
     }
     if (duck.sleepy) {
       duck.sleepy = false; duck.woke = true; duck.nextGlance = performance.now() / 1000;
-      say(x, y, 'ตื่นแล้ว!'); effects.push({ kind: 'hop', x, y, t: 0 });
+      say(x, y, t('ตื่นแล้ว!', "Awake!")); effects.push({ kind: 'hop', x, y, t: 0 });
       sample('quack1', .3, 1.2); checkpoint(); return;
     }
     if (duck.stubborn) {
@@ -934,10 +937,10 @@
     const block = R.blocker(board, x, y);
     if (block) {
       const atGate = block[0] < 0 || block[0] >= board.cols || block[1] < 0 || block[1] >= board.rows;
-      say(x, y, atGate ? 'ประตูยังล็อก' : 'ก้าบ!');
+      say(x, y, atGate ? t('ประตูยังล็อก', "Gate locked") : t('ก้าบ!', "Quack!"));
       effects.push({ kind: 'bump', x, y, t: 0 }, { kind: 'shake', x: block[0], y: block[1], t: 0 });
       combo = 0;
-      if (!duck.mascot) mascotReact('โอ๊ะ!', false);
+      if (!duck.mascot) mascotReact(t('โอ๊ะ!', "Oops!"), false);
       loseHeart(); return;
     }
     board.grid[y][x] = null;
@@ -946,13 +949,13 @@
       combo = now - lastExit < 1100 ? combo + 1 : 1; lastExit = now;
       if (combo >= 3) {
         effects = effects.filter(e => e.kind !== 'combo');
-        effects.push({ kind: 'combo', x, y, text: 'ก้าบ x' + combo + '!', t: 0 });
+        effects.push({ kind: 'combo', x, y, text: t('ก้าบ x', "Quack ×") + combo + '!', t: 0 });
         sample('quack1', .32, Math.min(1 + .07 * (combo - 3), 1.6));
       }
       hatchEggs(false);
       const left = R.ducklingsLeft(board);
-      if (left === 0) { mascotReact('ตาฉันแล้ว!', true); sample('quack1', .4, .9, .15); }
-      else if (left === 3 && !cheered) { cheered = true; mascotReact('อีกนิด!', true); }
+      if (left === 0) { mascotReact(t('ตาฉันแล้ว!', "My turn!"), true); sample('quack1', .4, .9, .15); }
+      else if (left === 3 && !cheered) { cheered = true; mascotReact(t('อีกนิด!', "Almost!"), true); }
     }
     if (duck.key !== undefined) {
       const lock = board.locks[duck.key];
@@ -971,10 +974,11 @@
 
   function win() {
     const level = board.level, s = R.stars(bumps);
+    const firstClear = !Object.hasOwn(save.stars, level);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
     // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
-    delete save.nest; save.level = level + 1; save.adDue = true; store();
-    dialog('ผ่านด่าน ' + level, s, '', 'ด่านต่อไป', () => adThen(() => start(save.level), adAfter(level)), true);
+    delete save.nest; save.level = level + 1; save.adDue = true; store(); hud();
+    dialog(t('ผ่านด่าน ', "Level cleared · ") + level, s, firstClear ? t('+2,000 คะแนนทดสอบ', '+2,000 test points') : t('ด่านนี้รับคะแนนแล้ว', 'Points already earned'), t('ด่านต่อไป', "Next level"), () => adThen(() => start(save.level), adAfter(level)), true);
     celebrate();
   }
 
@@ -983,8 +987,8 @@
   // so the page can only read the phone's own network state.
   const online = () => navigator.onLine !== false;
   function offlineGate(next, withAd) {
-    dialog('ไม่มีอินเทอร์เน็ต', null,
-      'เชื่อมต่ออินเทอร์เน็ตก่อน\nจึงจะไปด่านต่อไปได้', 'ลองอีกครั้ง', () => adThen(next, withAd));
+    dialog(t('ไม่มีอินเทอร์เน็ต', "Offline"), null,
+      t('เชื่อมต่ออินเทอร์เน็ตก่อน\nจึงจะไปด่านต่อไปได้', "Connect to the internet to continue."), t('ลองอีกครั้ง', "Try again"), () => adThen(next, withAd));
     $('dlgSound').hidden = true;
   }
   const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -1033,13 +1037,13 @@
     $('dlgStars').innerHTML = starCount == null ? '' : [0, 1, 2].map(i => '<span class="' + (i < starCount ? '' : 'off') + '">★</span>').join('');
     $('dlgBody').textContent = body;
     $('dlgMain').textContent = mainText; onMain = action;
-    $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
+    $('dlgSound').textContent = save.sound ? t('🔊 เสียง: เปิด', "🔊 Sound on") : t('🔇 เสียง: ปิด', "🔇 Sound off");
     $('overlay').hidden = false; syncMusic();
   }
   $('dlgMain').onclick = () => { stopCelebration(); $('overlay').hidden = true; const action = onMain; onMain = null; if (action) action(); syncMusic(); };
-  $('dlgSound').onclick = () => { save.sound = !save.sound; store(); syncMusic(); $('dlgSound').textContent = save.sound ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด'; };
+  $('dlgSound').onclick = () => { save.sound = !save.sound; store(); syncMusic(); $('dlgSound').textContent = save.sound ? t('🔊 เสียง: เปิด', "🔊 Sound on") : t('🔇 เสียง: ปิด', "🔇 Sound off"); };
   function menu() {
-    dialog('พักก่อน', null, 'ดาวที่ใช้ได้ ★ ' + wallet(), 'เล่นต่อ', null);
+    dialog(t('พักก่อน', "Paused"), null, t('ดาวที่ใช้ได้ ★ ', "Stars ★ ") + wallet(), t('เล่นต่อ', "Resume"), null);
     $('shopBtn').hidden = false; $('rules').hidden = false; $('credits').hidden = false;
   }
 
@@ -1066,13 +1070,13 @@
       if (fanfare) { fanfare.stop(); fanfare = null; }
     }
     $('waiPortrait').src = portrait(item);
-    $('waiPortrait').alt = 'เป็ดหัวหม้อสวม' + item.name + ' ยกปีกไหว้';
+    $('waiPortrait').alt = t('เป็ดหัวหม้อสวม', "Pot Duck wearing ") + item.name + t(' ยกปีกไหว้', " and bowing");
     $('outfitName').textContent = item.name;
-    $('outfitWallet').textContent = 'ดาวสะสม ★ ' + balance;
-    $('outfitStatus').textContent = wearing ? 'กำลังสวมใส่' : owned ? 'มีชุดนี้แล้ว' :
-      balance < item.price ? 'ขาดอีก ' + (item.price - balance) + ' ดาว' : 'กำลังลองชุด';
+    $('outfitWallet').textContent = t('ดาวสะสม ★ ', "Stars ★ ") + balance;
+    $('outfitStatus').textContent = wearing ? t('กำลังสวมใส่', "Equipped") : owned ? t('มีชุดนี้แล้ว', "Owned") :
+      balance < item.price ? t('ขาดอีก ', "Need ") + (item.price - balance) + t(' ดาว', " stars") : t('กำลังลองชุด', "Trying on");
     const action = $('outfitAction');
-    action.textContent = wearing ? '✓ ใส่อยู่' : owned ? 'สวมชุดนี้' : 'แลก ★ ' + item.price;
+    action.textContent = wearing ? t('✓ ใส่อยู่', "✓ Equipped") : owned ? t('สวมชุดนี้', "Wear this") : t('แลก ★ ', "Unlock ★ ") + item.price;
     action.disabled = wearing || (!owned && balance < item.price);
     for (const button of $('outfitChoices').children) {
       button.setAttribute('aria-pressed', String(button.dataset.outfit === item.id));
@@ -1116,7 +1120,7 @@
   }
   function openShop(note) {
     save.pots = save.pots || ['silver'];
-    dialog('แต่งหม้อเป็ดหัวหม้อ', null, note || 'ดาวที่ใช้ได้ ★ ' + wallet(), 'กลับ', menu);
+    dialog(t('แต่งหม้อเป็ดหัวหม้อ', "Pot shop"), null, note || t('ดาวที่ใช้ได้ ★ ', "Stars ★ ") + wallet(), t('กลับ', "Back"), menu);
     $('dlgSound').hidden = true;
     const shop = $('shop'); shop.replaceChildren(); shop.hidden = false;
     POTS.forEach(([id, name, price], row) => {
@@ -1128,29 +1132,29 @@
       if (potSprites.complete) draw(); else potSprites.addEventListener('load', draw, { once: true });
       const label = document.createElement('b'); label.textContent = name;
       const tag = document.createElement('span');
-      tag.textContent = save.outfit === 'plain' && save.pot === id ? '✓ ใช้อยู่' : owned ? 'เลือกใช้' : id === 'royal' ? '★ ' + price + ' / เข้าเกม 7 วัน' : '★ ' + price;
+      tag.textContent = save.outfit === 'plain' && save.pot === id ? t('✓ ใช้อยู่', "✓ Equipped") : owned ? t('เลือกใช้', "Equip") : id === 'royal' ? '★ ' + price + t(' / เข้าเกม 7 วัน', " / Visit 7 days") : '★ ' + price;
       card.append(thumb, label, tag);
       card.onclick = () => {
-        if (owned) { save.pot = id; equipOutfit(plain); store(); openShop('ใส่' + name + 'แล้ว!'); return; }
-        if (wallet() < price) { openShop('ดาวยังไม่พอ ต้องใช้ ★ ' + price + ' (มี ★ ' + wallet() + ')'); return; }
+        if (owned) { save.pot = id; equipOutfit(plain); store(); openShop(t('ใส่', "Equipped ") + name + t('แล้ว!', "!")); return; }
+        if (wallet() < price) { openShop(t('ดาวยังไม่พอ ต้องใช้ ★ ', "Need ★ ") + price + t(' (มี ★ ', " (balance ★ ") + wallet() + ')'); return; }
         save.spent = (save.spent || 0) + price; save.pots.push(id); save.pot = id; equipOutfit(plain); store();
         sample('quack1', .45, 1.1);
-        openShop('ได้' + name + 'แล้ว! ใส่ให้เลย');
+        openShop(t('ได้', "Unlocked ") + name + t('แล้ว! ใส่ให้เลย', " and equipped it!"));
       };
       shop.append(card);
     });
     const left = videosLeft(), video = $('starVideo');
-    video.hidden = false; video.disabled = left <= 0;
-    video.textContent = left > 0 ? '🎬 ดูวิดีโอ +' + VIDEO_STARS + ' ★ (เหลือ ' + left + ' ครั้งวันนี้)' : 'วันนี้ดูวิดีโอครบแล้ว พรุ่งนี้มาใหม่นะ';
+    video.hidden = !window.PotDuckAds?.showRewarded; video.disabled = left <= 0;
+    video.textContent = left > 0 ? t('🎬 ดูวิดีโอ +', "🎬 Watch video +") + VIDEO_STARS + t(' ★ (เหลือ ', " ★ (") + left + t(' ครั้งวันนี้)', " left today)") : t('วันนี้ดูวิดีโอครบแล้ว พรุ่งนี้มาใหม่นะ', "Daily limit reached. Come back tomorrow.");
   }
   $('shopBtn').onclick = () => openShop();
   $('starVideo').onclick = () => {
     const ads = window.PotDuckAds;
     if (pendingReward || videosLeft() <= 0) return;
-    if (!ads || !ads.showRewarded) { openShop('วิดีโอใช้ได้ในแอปบนมือถือเท่านั้น'); return; }
+    if (!ads || !ads.showRewarded) { openShop(t('วิดีโอใช้ได้ในแอปบนมือถือเท่านั้น', "Video unavailable")); return; }
     rewardKind = 'stars'; pendingReward = ++rewardRequest;
     $('starVideo').disabled = true; $('dlgMain').disabled = true;
-    $('dlgBody').textContent = 'กำลังเปิดวิดีโอ…';
+    $('dlgBody').textContent = t('กำลังเปิดวิดีโอ…', "Opening video…");
     try { ads.showRewarded(pendingReward); } catch (e) { window.__potduckRewardDone(pendingReward, 0); }
   };
 
@@ -1168,26 +1172,26 @@
     const prize = DAILY[save.streak - 1];
     let text;
     save.pots = save.pots || ['silver'];
-    if (prize === 'royal' && !save.pots.includes('royal')) { save.pots.push('royal'); text = 'ได้หม้อราชา! ไปใส่ได้ที่เมนู → แต่งหม้อ'; }
-    else { const n = prize === 'royal' ? 5 : prize; save.bonus = (save.bonus || 0) + n; text = 'ได้ ★ ' + n + ' ไว้แลกหม้อใหม่'; }
+    if (prize === 'royal' && !save.pots.includes('royal')) { save.pots.push('royal'); text = t('ได้หม้อราชา! ไปใส่ได้ที่เมนู → แต่งหม้อ', "Royal Pot unlocked! Equip it in the pot shop."); }
+    else { const n = prize === 'royal' ? 5 : prize; save.bonus = (save.bonus || 0) + n; text = t('ได้ ★ ', "Earned ★ ") + n + t(' ไว้แลกหม้อใหม่', " toward a new pot"); }
     store();
-    dialog('รางวัลเข้าเกม วันที่ ' + save.streak, null, text + '\nเข้าเกมทุกวัน ครบ 7 วันรับหม้อราชา', 'รับรางวัล', then);
+    dialog(t('รางวัลเข้าเกม วันที่ ', "Daily gift · Day ") + save.streak, null, text + t('\nเข้าเกมทุกวัน ครบ 7 วันรับหม้อราชา', "\nVisit seven days in a row to earn the Royal Pot."), t('รับรางวัล', "Collect"), then);
     $('dlgSound').hidden = true;
     $('dlgStars').innerHTML = '<div class="streak">' + DAILY.map((p, i) =>
       '<span class="' + (i < save.streak ? 'got' : '') + (i === save.streak - 1 ? ' today' : '') + '"><small>' + (i + 1) + '</small>' + (p === 'royal' ? '🍲' : '★' + p) + '</span>').join('') + '</div>';
     sample('quack1', .35, 1.15);
   }
   $('credits').onclick = () => {
-    dialog('เครดิตเสียง', null,
-      'Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเพลงระหว่างเล่น · Funny Funny Music — MFCC',
-      'กลับ', menu);
+    dialog(t('เครดิตเสียง', "Sound credits"), null,
+      t('Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nเพลงระหว่างเล่น · Funny Funny Music — MFCC', "Victory Bell Success Fanfare — emand_edroff (Pixabay Content License)\nMusic · Funny Funny Music — MFCC"),
+      t('กลับ', "Back"), menu);
     $('dlgSound').hidden = true;
   };
   $('rules').onclick = () => {
-    dialog('วิธีพาเป็ดออกจากคอก', null,
-      'ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร' + (board.locks?.length ? '\nพาเป็ดที่มีกุญแจออกก่อน เพื่อเปิดประตูรูปเดียวกัน' : '') + '\nเป็ดขี้เซา 💤 แตะปลุกก่อน · เป็ดดื้อ ↻ จะหันขวาก่อนวิ่ง · ไข่ 🥚 ฟักเมื่อรอบตัวว่าง' +
-      '\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย',
-      'กลับไปเล่น', null);
+    dialog(t('วิธีพาเป็ดออกจากคอก', "How to play"), null,
+      t('ดูว่าเป็ดหันปากไปทางไหน แล้วแตะตัวที่ทางข้างหน้าว่าง\nด่านที่มีรั้ว ให้ออกทางช่องลูกศร', "Tap a duck with a clear path ahead of its beak.\nUse the arrow exits in fenced levels.") + (board.locks?.length ? t('\nพาเป็ดที่มีกุญแจออกก่อน เพื่อเปิดประตูรูปเดียวกัน', "\nFree the key duck to unlock its matching gate.") : '') + t('\nเป็ดขี้เซา 💤 แตะปลุกก่อน · เป็ดดื้อ ↻ จะหันขวาก่อนวิ่ง · ไข่ 🥚 ฟักเมื่อรอบตัวว่าง', "\n💤 Wake sleeping ducks. ↻ Stubborn ducks turn right first. 🥚 Clear the spaces around an egg to hatch it.") +
+      t('\nพาลูกเป็ดออกให้ครบ แล้วแตะเป็ดหัวหม้อเป็นตัวสุดท้าย', "\nFree every duckling, then tap Pot Duck last."),
+      t('กลับไปเล่น', "Back to game"), null);
     $('dlgSound').hidden = true;
   };
   document.addEventListener('click', e => {
@@ -1662,7 +1666,7 @@
     requestAnimationFrame(frame);
   }
 
-  if (save.level > 1 || save.nest) $('enterNest').textContent = 'เล่นต่อ · ด่าน ' + save.level;
+  if (save.level > 1 || save.nest) $('enterNest').textContent = t('เล่นต่อ · ด่าน ', "Continue · Level ") + save.level;
   $('enterNest').onclick = () => {
     if ($('welcome').hidden) return;
     $('welcome').hidden = true;
@@ -1678,6 +1682,5 @@
     $('level').textContent = save.level;
     dailyVisit(() => { if (save.adDue) adThen(enter, adAfter(save.level - 1)); else enter(); });
   };
-  fetch('patch.json', { cache: 'no-store' }).then(r => r.json()).then(j => { $('ver').textContent = 'แพตช์ ' + j.revision; }).catch(() => {});
   window.PotDuck = { tap, get board() { return board; }, start, menu };
 })();

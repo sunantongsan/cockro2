@@ -1,4 +1,0 @@
-<resources>
-    <string name="app_name">Pot Duck เป็ดหัวหม้อ</string>
-    <item type="drawable" name="potduck_launcher">@drawable/potduck_icon</item>
-</resources>

@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#3fa7c9"><title>Pot Duck เป็ดหัวหม้อ</title><link rel="stylesheet" href="game.css"></head><body class="atWelcome">
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#3fa7c9"><script async src="https://telegram.org/js/telegram-web-app.js"></script><title>Pot Duck เป็ดหัวหม้อ</title><link rel="stylesheet" href="game.css"></head><body class="atWelcome">
 <div id="welcome" aria-labelledby="welcomeName">
   <h1 id="welcomeName"><span lang="en">Pot Duck</span> เป็ดหัวหม้อ</h1>
+  <button id="language" type="button" aria-label="Language">English / ไทย</button>
   <button id="enterNest" type="button">เริ่มเล่น</button>
 </div>
 <header>
@@ -15,7 +16,7 @@
 </header>
 <p id="tip">แตะลูกเป็ด มันจะเดินไปทางที่หันหน้า · ถ้ามีตัวขวาง จะเดินไม่ได้</p>
 <main><canvas id="board" aria-label="รังลูกเป็ด"></canvas><div id="coach" hidden></div></main>
-<footer>
+<footer><span id="pointsLabel"><span id="pointsCaption">คะแนนทดสอบ</span> <b id="points">0</b></span>
   <button id="restart" type="button" aria-label="เริ่มด่านนี้ใหม่">
     <svg viewBox="0 0 80 80" aria-hidden="true" focusable="false">
       <defs>
@@ -43,4 +44,4 @@
   <button id="dlgMain" class="big"></button><button id="dlgSound" class="pill"></button>
   <button id="reward" class="pill" hidden></button><button id="starVideo" class="pill" hidden></button><button id="shopBtn" class="pill" hidden>🍲 แต่งหม้อเป็ดหัวหม้อ</button><button id="rules" class="pill" hidden>วิธีเล่น</button><button id="credits" class="pill" hidden>เครดิตเสียง</button><small id="ver"></small>
 </section></div>
-<script src="defense.js"></script><script src="victory-skit.js"></script><script src="game.js"></script></body></html>
+<script src="telegram.js"></script><script src="defense.js"></script><script src="victory-skit.js"></script><script src="game.js"></script></body></html>

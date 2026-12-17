@@ -235,3 +235,11 @@ footer {justify-content:flex-end;padding:0 3px 5px}
   73% {transform:translateY(1px) scale(.94)}
   100% {transform:none}
 }
+
+/* Browser and Telegram layouts share the same game board. */
+body{height:var(--tg-viewport-stable-height,100%);}
+#language{position:absolute;right:16px;top:max(12px,env(safe-area-inset-top));color:#fff;background:#124b46;border:1px solid #afcfb9;border-radius:20px;padding:8px 12px;font:inherit}
+#pointsLabel{margin-right:auto;color:#173d49;font-weight:650}
+#overlay.victory #dlgBody{display:block;color:#ffe99d;font-weight:700}
+#overlay section{max-height:100%;overflow-y:auto}
+button[hidden]{display:none!important}
