@@ -3,7 +3,9 @@
   const $ = id => document.getElementById(id);
   const canvas = $('board'), ctx = canvas.getContext('2d');
   const t = window.potDuckText;
-  const KEY = 'potduck.telegram.preview.v1';
+  const account = window.PotDuckAccount;
+  const KEY = account?.storageKey || 'potduck.telegram.preview.v1';
+  let moves = [];
   const pointsPerLevel = 2000;
   const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
   const spriteSize = 256;
@@ -727,6 +729,10 @@
         Number.isInteger(prior.hearts) && prior.hearts >= 0 && prior.hearts <= 3 &&
         (level < 13 || prior.v === 2);
     board = R.generate(level, !restoring || prior.keyGates === true);
+    if (account) {
+      moves = restoring ? (account.state?.moves || []).slice() : [];
+      if (!resume && account.state) account.record(level, moves);
+    }
     const now = performance.now() / 1000;
     board.grid.forEach((row, y) => row.forEach((duck, x) => {
       if (duck) { duck.nextGlance = now + 1 + Math.random() * 7; duck.id = y * board.cols + x; }
@@ -835,7 +841,7 @@
     tut = null; save.tutorial = true; store(); coach();
   }
   function hud() {
-    $('points').textContent = (Object.keys(save.stars).length * pointsPerLevel).toLocaleString(document.documentElement.lang);
+    $('points').textContent = (account ? account.state?.points || 0 : Object.keys(save.stars).length * pointsPerLevel).toLocaleString(document.documentElement.lang);
     $('left').textContent = R.ducklingsLeft(board);
     setMeter($('hearts'), hearts, t('หัวใจ', "Hearts"), '♥');
     setMeter($('starsNow'), R.stars(bumps), t('ดาว', "Stars"), '★');
@@ -914,6 +920,10 @@
     if (done || x < 0 || y < 0 || x >= board.cols || y >= board.rows) return;
     const duck = board.grid[y][x];
     if (!duck) return;
+    if (account && !duck.egg) {
+      moves.push(y * board.cols + x);
+      account.record(board.level, moves);
+    }
     resetIdle(); tapTone(.025);
     if (window.PotDuckTouch) window.PotDuckTouch.tap();
     else if (navigator.vibrate) navigator.vibrate(24);
@@ -972,13 +982,24 @@
   }
   function say(x, y, text) { effects.push({ kind: 'say', x, y, text, t: 0 }); }
 
-  function win() {
+  async function win() {
     const level = board.level, s = R.stars(bumps);
+    if (account) {
+      try {
+        await account.flush();
+        if (!account.state || account.state.level !== level + 1) throw Error();
+      } catch {
+        dialog(t('รอบันทึกคะแนน', 'Score pending'), null,
+          t('เมื่อเชื่อมต่อแล้ว ให้ลองบันทึกอีกครั้ง', 'Reconnect and retry to save your clear.'),
+          t('ลองอีกครั้ง','Retry'), win);
+        return;
+      }
+    }
     const firstClear = !Object.hasOwn(save.stars, level);
     save.stars[level] = Math.max(save.stars[level] || 0, s);
     // adDue stays saved until the ad step runs, so closing the app offline can't skip it.
     delete save.nest; save.level = level + 1; save.adDue = true; store(); hud();
-    dialog(t('ผ่านด่าน ', "Level cleared · ") + level, s, firstClear ? t('+2,000 คะแนนทดสอบ', '+2,000 test points') : t('ด่านนี้รับคะแนนแล้ว', 'Points already earned'), t('ด่านต่อไป', "Next level"), () => adThen(() => start(save.level), adAfter(level)), true);
+    dialog(t('ผ่านด่าน ', "Level cleared · ") + level, s, account ? t('+2,000 คะแนน', '+2,000 points') : firstClear ? t('+2,000 คะแนนทดสอบ', '+2,000 test points') : t('ด่านนี้รับคะแนนแล้ว', 'Points already earned'), t('ด่านต่อไป', "Next level"), () => adThen(() => start(save.level), adAfter(level)), true);
     celebrate();
   }
 
@@ -1666,8 +1687,27 @@
     requestAnimationFrame(frame);
   }
 
-  if (save.level > 1 || save.nest) $('enterNest').textContent = t('เล่นต่อ · ด่าน ', "Continue · Level ") + save.level;
-  $('enterNest').onclick = () => {
+  if (!account && (save.level > 1 || save.nest)) $('enterNest').textContent = t('เล่นต่อ · ด่าน ', "Continue · Level ") + save.level;
+  async function connectPlayer() {
+    const button = $('enterNest');
+    button.disabled = true;
+    button.textContent = t('กำลังโหลดข้อมูลผู้เล่น…','Loading your progress…');
+    try {
+      const state = await account.load();
+      save.level = state.level;
+      save.nest = state.moves.length ? replayPotDuck(R,state.level,state.moves).nest : null;
+      if (state.level > 1 || state.moves.length) save.tutorial = true;
+      store();
+      $('pointsCaption').textContent = t('คะแนน','Points');
+      button.textContent = state.level > 1 || save.nest ? t('เล่นต่อ · ด่าน ','Continue · Level ') + state.level : t('เริ่มเล่น','Play');
+      button.onclick = enterGame;
+    } catch (e) {
+      button.textContent = t('โหลดไม่สำเร็จ · ลองอีกครั้ง','Could not load · Retry');
+      button.title = e.message;
+      button.onclick = connectPlayer;
+    } finally { button.disabled = false; }
+  }
+  function enterGame() {
     if ($('welcome').hidden) return;
     $('welcome').hidden = true;
     document.body.classList.remove('atWelcome');
@@ -1682,5 +1722,6 @@
     $('level').textContent = save.level;
     dailyVisit(() => { if (save.adDue) adThen(enter, adAfter(save.level - 1)); else enter(); });
   };
+  if (account) connectPlayer(); else $('enterNest').onclick = enterGame;
   window.PotDuck = { tap, get board() { return board; }, start, menu };
 })();
